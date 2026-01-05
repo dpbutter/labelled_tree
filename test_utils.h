@@ -160,10 +160,8 @@ public:
             for (int i = 0; i < depth; ++i) {
                 os << "  ";
             }
-            os << "- " << *it;
-            if (it->is_labelled()) {
-                os << " [labelled]";
-            }
+            char bullet = it->is_labelled() ? '*' : '-';
+            os << bullet << " " << *it;
             os << std::endl;
         }
     }

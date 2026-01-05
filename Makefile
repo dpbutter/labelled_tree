@@ -5,10 +5,14 @@ CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -g
 INCLUDES = -I.
 
 # Test targets
-TESTS = tree_tests random_tree_test
+TESTS = tree_tests random_tree_test test_single
 
 # Default target
 all: $(TESTS)
+
+# Build test_single
+test_single: test_single.cpp tree.hh test_data.h string_labeller.h test_utils.h
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -o test_single test_single.cpp
 
 # Build tree_tests
 tree_tests: tree_tests.cpp tree.hh test_data.h string_labeller.h test_utils.h

@@ -41,7 +41,7 @@
 #include <map>
 #include <unordered_set>
 #include <type_traits>
-
+#include <iostream>
 
 // Forward declarations
 template <class T>
@@ -185,10 +185,11 @@ class tree {
 
       /// Base class for iterators, only pointers stored, no traversal logic.
 #ifdef __SGI_STL_PORT
-		class iterator_base : public stlport::bidirectional_iterator<T, ptrdiff_t> {
+		class iterator_base : public stlport::bidirectional_iterator<T, ptrdiff_t>
 #else
-		class iterator_base {
+		class iterator_base
 #endif
+		{
 			public:
 				typedef T                               value_type;
 				typedef T*                              pointer;
@@ -2861,8 +2862,11 @@ template <class T, class tree_node_allocator>
 void tree<T, tree_node_allocator>::debug_verify_consistency() const
 	{
 	iterator it=begin();
+	size_t labelled_count = 0;
 	while(it!=end()) {
 		// std::cerr << *it << " (" << it.node << ")" << std::endl;
+		
+		// Verify node connectivity
 		if(it.node->parent!=0) {
 			if(it.node->prev_sibling==0)
 				assert(it.node->parent->first_child==it.node);
@@ -2873,8 +2877,14 @@ void tree<T, tree_node_allocator>::debug_verify_consistency() const
 			else
 				assert(it.node->next_sibling->prev_sibling==it.node);
 			}
+		// Verify node present in treemap (if it should be)
+		if (is_mapped() && it.node->is_labelled()) {
+			assert(nodemap->check_node(it.node));
+			labelled_count++;
+			}
 		++it;
 		}
+	assert(!is_mapped() || nodemap->size() == labelled_count);
 	}
 
 template <class T, class tree_node_allocator>
@@ -3809,9 +3819,15 @@ class Nodemap {
 		typedef typename tree<T,tree_node_allocator>::pre_order_iterator      iterator;
 		typedef typename tree<T,tree_node_allocator>::pre_order_iterator      pre_order_iterator;
 		typedef typename tree<T,tree_node_allocator>::post_order_iterator     post_order_iterator;
-		typedef typename std::deque<tree_node_t*>::iterator		             queued_iterator;
+		typedef typename std::deque<tree_node_t*>::iterator		              queued_iterator;
 
 		Nodemap(tree<T,tree_node_allocator>* tr_ptr, SubtreeLabeller<T>* stl = nullptr) : tr_ptr_(tr_ptr), subtree_labeller_(stl) {build();}
+
+		// Destructor to safely handle static destruction order
+		~Nodemap() {
+			map_.clear();
+			subtree_labeller_ = nullptr;
+		}
 
 		// Custom copy constructor
 		Nodemap(const Nodemap& other, tree<T,tree_node_allocator>* tr_ptr)
@@ -3837,6 +3853,11 @@ class Nodemap {
 		void cleanup();
 
 		void set_tree(tree<T,tree_node_allocator>* tr_ptr);
+
+		/// Check if a node is present in the node map
+		bool check_node(tree_node_t*) const;
+
+		size_t size();
 
 	private:
 		nodemap_t   map_;
@@ -3879,7 +3900,9 @@ void Nodemap<T, tree_node_allocator>::build()
     {
     // Clear the node map, so that we can use `build` to rebuild
     map_.clear();
-    map_subtree(tr_ptr_->begin());
+	for (auto it = tr_ptr_->begin(); it != tr_ptr_->end(); ++it) {
+    	map_subtree(it);
+		}
     }
 
 
@@ -3887,7 +3910,9 @@ void Nodemap<T, tree_node_allocator>::build()
 template <class T, class tree_node_allocator>
 void Nodemap<T, tree_node_allocator>::map_node(tree_node_t* node, size_t node_depth, bool relabel) {
 	if (relabel && !node->is_labelled()) {
-		subtree_labeller_->label(node);
+		if (subtree_labeller_) {
+			subtree_labeller_->label(node);
+		}
 	}
     if ( node->is_labelled() ) {
         node_sets_t &node_sets = map_[node->label()];
@@ -3920,7 +3945,7 @@ void Nodemap<T, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 	while (node != nullptr) {
 		size_t node_depth = tr_ptr_->depth(node);
 		label_t<T> old_label = node->label();
-		label_t<T> new_label = subtree_labeller_->label(node);
+		label_t<T> new_label = subtree_labeller_ ? subtree_labeller_->label(node) : old_label;
 		if (old_label != new_label) {
 			if (old_label != label_t<T>{0}) {
 				map_[old_label][node_depth].erase(node);
@@ -3966,6 +3991,41 @@ void Nodemap<T, tree_node_allocator>::unmap_subtree(post_order_iterator it) {
 		unmap_node(it.node, tr_ptr_->depth(it));
         ++it;
     }
+}
+
+// Check if a node is present in the map
+template <class T, class tree_node_allocator>
+bool Nodemap<T, tree_node_allocator>::check_node(tree_node_t* node) const {
+    if (!node->is_labelled()) {
+        return false;  // Unlabelled nodes aren't in the map
+    }
+    
+    auto it = map_.find(node->label());
+    if (it == map_.end()) {
+        return false;  // Label not found in map
+    }
+    
+    size_t depth = tr_ptr_->depth(node);
+    const node_sets_t& node_sets = it->second;
+    
+    if (depth >= node_sets.size()) {
+        return false;  // Depth out of range
+    }
+	
+	const node_set_t& node_set = node_sets[depth];
+    return node_set.find(node) != node_set.end();
+}
+
+// Return size of the nodemap
+template <class T, class tree_node_allocator>
+size_t Nodemap<T, tree_node_allocator>::size() {
+	size_t count = 0;
+    for (const auto& [label, node_sets] : map_) {
+        for (const auto& node_set : node_sets) {
+            count += node_set.size();
+        }
+    }
+    return count;
 }
 
 // Clean up a nodemap by removing entries that are no longer needed

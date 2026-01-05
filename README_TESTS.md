@@ -119,18 +119,7 @@ The `VERIFY_MAP` macro:
 
 ## Known Issues
 
-### Destructor Warning
-
-When programs terminate, you may see:
-```
-pure virtual method called
-terminate called without an active exception
-Aborted (core dumped)
-```
-
-This occurs during static destruction when the program exits. The nodemap stores a raw pointer to the SubtreeLabeller, and destruction order can cause issues. This is a design limitation of the library - it doesn't affect runtime correctness, only cleanup.
-
-**Workaround**: Call `tree::map_off()` before the labeller goes out of scope.
+None currently known.
 
 ## Building and Running
 
