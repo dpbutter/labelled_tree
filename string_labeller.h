@@ -2,7 +2,6 @@
 #define STRING_LABELLER_H
 
 #include "tree.hh"
-#include "test_data.h"
 
 /**
  * SubtreeLabeller implementation for StringData.

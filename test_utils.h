@@ -2,7 +2,7 @@
 #define TEST_UTILS_H
 
 #include "tree.hh"
-#include "test_data.h"
+#include "string_data.h"
 #include <iostream>
 #include <sstream>
 #include <map>

@@ -73,7 +73,6 @@ template<typename T>
 using label_t = typename label_type<T>::type;
 
 
-
 /// A node in the tree, combining links to other nodes as well as the actual data.
 template<class T>
 class tree_node_ { // size: 5*4=20 bytes (on 32 bit arch), can be reduced by 8.

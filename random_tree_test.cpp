@@ -1,5 +1,5 @@
 #include "tree.hh"
-#include "test_data.h"
+#include "string_data.h"
 #include "string_labeller.h"
 #include "test_utils.h"
 #include <iostream>
