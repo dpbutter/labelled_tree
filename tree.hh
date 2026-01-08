@@ -44,82 +44,59 @@
 #include <iostream>
 
 // Forward declarations
-template <class T>
+template <class T, class L>
 class SubtreeLabeller;
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 class Nodemap;
 
 
-// Type traits to detect if T has label() method and what the return type is
-template<typename T, typename = void>
-struct has_label : std::false_type {};
-
-template<typename T>
-struct has_label<T, std::void_t<decltype(std::declval<T>().label())>>
-    : std::true_type {};
-
-template<typename T, typename = void>
-struct label_type {
-    using type = size_t;  // default type
-};
-
-template<typename T>
-struct label_type<T, std::void_t<decltype(std::declval<T>().label())>> {
-    using type = decltype(std::declval<T>().label());
-};
-
-template<typename T>
-using label_t = typename label_type<T>::type;
-
-
 /// A node in the tree, combining links to other nodes as well as the actual data.
-template<class T>
+template<class T, class L>
 class tree_node_ { // size: 5*4=20 bytes (on 32 bit arch), can be reduced by 8.
 	public:
 		tree_node_();
 		tree_node_(const T&);
 		tree_node_(T&&);
 
-		tree_node_<T> *parent;
-		tree_node_<T> *first_child, *last_child;
-		tree_node_<T> *prev_sibling, *next_sibling;
+		tree_node_<T, L> *parent;
+		tree_node_<T, L> *first_child, *last_child;
+		tree_node_<T, L> *prev_sibling, *next_sibling;
 		T data;
 
-		bool is_labelled() const {
-			if constexpr (has_label<T>::value) {
-				return data.is_labelled();
-			} else {
-				return false; // or throw, or static_assert(false)
+		const L& label() const {
+			return label_;
 			}
-		}
 
-		label_t<T> label() const {
-			if constexpr (has_label<T>::value) {
-				return data.label();
-			} else {
-				return label_t<T>{0};
+		void set_label(const L& new_label_) {
+			label_ = new_label_;
 			}
-		}
 
-};
+		bool is_labelled() {
+			// For now, everything will be considered labelled.
+			return true;
+			}
+
+	private:
+		L label_;
+	};
 
 
 
-template<class T>
-tree_node_<T>::tree_node_()
+template<class T, class L>
+tree_node_<T, L>::tree_node_()
 	: parent(0), first_child(0), last_child(0), prev_sibling(0), next_sibling(0)
 	{
 	}
 
-template<class T>
-tree_node_<T>::tree_node_(const T& val)
+template<class T, class L>
+tree_node_<T, L>::tree_node_(const T& val)
 	: parent(0), first_child(0), last_child(0), prev_sibling(0), next_sibling(0), data(val)
 	{
 	}
 
-template<class T>
-tree_node_<T>::tree_node_(T&& val)
+template<class T, class L>
+tree_node_<T, L>::tree_node_(T&& val)
 	: parent(0), first_child(0), last_child(0), prev_sibling(0), next_sibling(0), data(val)
 	{
 	}
@@ -152,10 +129,10 @@ class navigation_error : public std::logic_error {
 //		std::string stacktrace;
 };
 
-template <class T, class tree_node_allocator = std::allocator<tree_node_<T> > >
+template <class T, class L, class tree_node_allocator = std::allocator<tree_node_<T, L> > >
 class tree {
 	protected:
-		typedef tree_node_<T> tree_node;
+		typedef tree_node_<T, L> tree_node;
 	public:
 		/// Value of the data stored at a node.
 		typedef T value_type;
@@ -172,13 +149,13 @@ class tree {
 		tree(const T&, const tree_node_allocator&);                                    // constructor setting given element as head with allocator
 		tree(const iterator_base&);                                                    // create tree with copy of subtree at iterator
 		tree(const iterator_base&, const tree_node_allocator&);                        // create tree with copy of subtree at iterator
-		tree(const tree<T, tree_node_allocator>&);                                     // copy constructor
-		tree(const tree<T, tree_node_allocator>&, const tree_node_allocator&);         // copy constructor
-		tree(tree<T, tree_node_allocator>&&);                                          // move constructor
-		tree(tree<T, tree_node_allocator>&&, const tree_node_allocator&);              // move constructor
+		tree(const tree<T, L, tree_node_allocator>&);                                     // copy constructor
+		tree(const tree<T, L, tree_node_allocator>&, const tree_node_allocator&);         // copy constructor
+		tree(tree<T, L, tree_node_allocator>&&);                                          // move constructor
+		tree(tree<T, L, tree_node_allocator>&&, const tree_node_allocator&);              // move constructor
 		~tree();
-		tree<T,tree_node_allocator>& operator=(const tree<T, tree_node_allocator>&);   // copy assignment
-		tree<T,tree_node_allocator>& operator=(tree<T, tree_node_allocator>&&);        // move assignment
+		tree<T,L,tree_node_allocator>& operator=(const tree<T, L, tree_node_allocator>&);   // copy assignment
+		tree<T,L,tree_node_allocator>& operator=(tree<T, L, tree_node_allocator>&&);        // move assignment
 
 		void swap(tree& other);
 
@@ -564,8 +541,8 @@ class tree {
 		/// Comparator class for iterators (compares pointer values; why doesn't this work automatically?)
 		class iterator_base_less {
 			public:
-				bool operator()(const typename tree<T, tree_node_allocator>::iterator_base& one,
-									 const typename tree<T, tree_node_allocator>::iterator_base& two) const
+				bool operator()(const typename tree<T, L, tree_node_allocator>::iterator_base& one,
+									 const typename tree<T, L, tree_node_allocator>::iterator_base& two) const
 					{
 					return one.node < two.node;
 					}
@@ -574,15 +551,15 @@ class tree {
 
 
 		/// Extensions for mapped trees
-		std::unique_ptr<Nodemap<T, tree_node_allocator>> nodemap;
-		void map_on(SubtreeLabeller<T>* stl= nullptr);
+		std::unique_ptr<Nodemap<T, L, tree_node_allocator>> nodemap;
+		void map_on(SubtreeLabeller<T,L>* stl= nullptr);
 		void map_off();
 		bool is_mapped() const;
 
 	private:
 		tree_node_allocator alloc_;
 		void head_initialise_();
-		void copy_(const tree<T, tree_node_allocator>& other);
+		void copy_(const tree<T, L, tree_node_allocator>& other);
 
 		/// Comparator class for two nodes of a tree (used for sorting and searching).
 		template<class StrictWeakOrdering>
@@ -599,38 +576,38 @@ class tree {
 		};
 	};
 
-//template <class T, class tree_node_allocator>
+//template <class T, class L, class tree_node_allocator>
 //class iterator_base_less {
 //	public:
-//		bool operator()(const typename tree<T, tree_node_allocator>::iterator_base& one,
-//						  const typename tree<T, tree_node_allocator>::iterator_base& two) const
+//		bool operator()(const typename tree<T, L, tree_node_allocator>::iterator_base& one,
+//						  const typename tree<T, L, tree_node_allocator>::iterator_base& two) const
 //			{
 //			txtout << "operatorclass<" << one.node < two.node << std::endl;
 //			return one.node < two.node;
 //			}
 //};
 
-// template <class T, class tree_node_allocator>
-// bool operator<(const typename tree<T, tree_node_allocator>::iterator& one,
-// 					const typename tree<T, tree_node_allocator>::iterator& two)
+// template <class T, class L, class tree_node_allocator>
+// bool operator<(const typename tree<T, L, tree_node_allocator>::iterator& one,
+// 					const typename tree<T, L, tree_node_allocator>::iterator& two)
 // 	{
 // 	txtout << "operator< " << one.node < two.node << std::endl;
 // 	if(one.node < two.node) return true;
 // 	return false;
 // 	}
 //
-// template <class T, class tree_node_allocator>
-// bool operator==(const typename tree<T, tree_node_allocator>::iterator& one,
-// 					const typename tree<T, tree_node_allocator>::iterator& two)
+// template <class T, class L, class tree_node_allocator>
+// bool operator==(const typename tree<T, L, tree_node_allocator>::iterator& one,
+// 					const typename tree<T, L, tree_node_allocator>::iterator& two)
 // 	{
 // 	txtout << "operator== " << one.node == two.node << std::endl;
 // 	if(one.node == two.node) return true;
 // 	return false;
 // 	}
 //
-// template <class T, class tree_node_allocator>
-// bool operator>(const typename tree<T, tree_node_allocator>::iterator_base& one,
-// 					const typename tree<T, tree_node_allocator>::iterator_base& two)
+// template <class T, class L, class tree_node_allocator>
+// bool operator>(const typename tree<T, L, tree_node_allocator>::iterator_base& one,
+// 					const typename tree<T, L, tree_node_allocator>::iterator_base& two)
 // 	{
 // 	txtout << "operator> " << one.node < two.node << std::endl;
 // 	if(one.node > two.node) return true;
@@ -641,38 +618,38 @@ class tree {
 
 // Tree
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree()
 	: alloc_()
 	{
 	head_initialise_();
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const tree_node_allocator& alloc)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const tree_node_allocator& alloc)
 	: alloc_(alloc)
 	{
 	head_initialise_();
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const T& x)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const T& x)
 	: alloc_()
 	{
 	head_initialise_();
 	set_head(x);
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const T& x, const tree_node_allocator& alloc)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const T& x, const tree_node_allocator& alloc)
 	: alloc_(alloc)
 	{
 	head_initialise_();
 	set_head(x);
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(tree<T, tree_node_allocator>&& x)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(tree<T, L, tree_node_allocator>&& x)
 	: alloc_(std::move(x.alloc_))
 	{
 	head_initialise_();
@@ -684,13 +661,13 @@ tree<T, tree_node_allocator>::tree(tree<T, tree_node_allocator>&& x)
 		x.head->next_sibling=x.feet;
 		x.feet->prev_sibling=x.head;
 		if (x.nodemap) {
-			nodemap = std::make_unique<Nodemap<T, tree_node_allocator>>(std::move(*x.nodemap), this);
+			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*x.nodemap), this);
 		}
 		}
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(tree<T, tree_node_allocator>&& x, const tree_node_allocator& alloc)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(tree<T, L, tree_node_allocator>&& x, const tree_node_allocator& alloc)
 	: alloc_(alloc)
 	{
 	head_initialise_();
@@ -702,13 +679,13 @@ tree<T, tree_node_allocator>::tree(tree<T, tree_node_allocator>&& x, const tree_
 		x.head->next_sibling=x.feet;
 		x.feet->prev_sibling=x.head;
 		if (x.nodemap) {
-			nodemap = std::make_unique<Nodemap<T, tree_node_allocator>>(std::move(*x.nodemap), this);
+			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*x.nodemap), this);
 		}
 		}
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const iterator_base& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const iterator_base& other)
 	: alloc_()
 	{
 	head_initialise_();
@@ -716,8 +693,8 @@ tree<T, tree_node_allocator>::tree(const iterator_base& other)
 	replace(begin(), other);
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const iterator_base& other, const tree_node_allocator& alloc)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const iterator_base& other, const tree_node_allocator& alloc)
 	: alloc_(alloc)
 	{
 	head_initialise_();
@@ -725,8 +702,8 @@ tree<T, tree_node_allocator>::tree(const iterator_base& other, const tree_node_a
 	replace(begin(), other);
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::~tree()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::~tree()
 	{
 	clear();
 	std::allocator_traits<decltype(alloc_)>::destroy(alloc_, head);
@@ -735,13 +712,13 @@ tree<T, tree_node_allocator>::~tree()
 	std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, feet, 1);
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::head_initialise_()
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::head_initialise_()
    {
    head = std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
    feet = std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
-	std::allocator_traits<decltype(alloc_)>::construct(alloc_, head, tree_node_<T>());
-	std::allocator_traits<decltype(alloc_)>::construct(alloc_, feet, tree_node_<T>());
+	std::allocator_traits<decltype(alloc_)>::construct(alloc_, head, tree_node_<T, L>());
+	std::allocator_traits<decltype(alloc_)>::construct(alloc_, feet, tree_node_<T, L>());
 
    head->parent=0;
    head->first_child=0;
@@ -756,8 +733,8 @@ void tree<T, tree_node_allocator>::head_initialise_()
 	feet->next_sibling=0;
    }
 
-template <class T, class tree_node_allocator>
-tree<T,tree_node_allocator>& tree<T, tree_node_allocator>::operator=(const tree<T, tree_node_allocator>& other)
+template <class T, class L, class tree_node_allocator>
+tree<T,L,tree_node_allocator>& tree<T, L, tree_node_allocator>::operator=(const tree<T, L, tree_node_allocator>& other)
 	{
 	if(this != &other) {
 		// Handle allocator propagation on copy assignment
@@ -772,8 +749,8 @@ tree<T,tree_node_allocator>& tree<T, tree_node_allocator>::operator=(const tree<
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-tree<T,tree_node_allocator>& tree<T, tree_node_allocator>::operator=(tree<T, tree_node_allocator>&& other)
+template <class T, class L, class tree_node_allocator>
+tree<T,L,tree_node_allocator>& tree<T, L, tree_node_allocator>::operator=(tree<T, L, tree_node_allocator>&& other)
 	{
 	if(this != &other) {
       // Handle allocator propagation on move assignment
@@ -800,7 +777,7 @@ tree<T,tree_node_allocator>& tree<T, tree_node_allocator>::operator=(tree<T, tre
 		other.head->next_sibling=other.feet;
 		other.feet->prev_sibling=other.head;
 		if (other.nodemap) {
-			nodemap = std::make_unique<Nodemap<T, tree_node_allocator>>(std::move(*other.nodemap), this);
+			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*other.nodemap), this);
 		}
 		else {
 			nodemap.reset();
@@ -809,24 +786,24 @@ tree<T,tree_node_allocator>& tree<T, tree_node_allocator>::operator=(tree<T, tre
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const tree<T, tree_node_allocator>& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const tree<T, L, tree_node_allocator>& other)
 	: alloc_(std::allocator_traits<tree_node_allocator>::select_on_container_copy_construction(other.alloc_))
 	{
 	head_initialise_();
 	copy_(other);
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::tree(const tree<T, tree_node_allocator>& other, const tree_node_allocator& alloc)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::tree(const tree<T, L, tree_node_allocator>& other, const tree_node_allocator& alloc)
 	: alloc_(alloc)
 	{
 	head_initialise_();
 	copy_(other);
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::copy_(const tree<T, tree_node_allocator>& other)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::copy_(const tree<T, L, tree_node_allocator>& other)
 	{
 	clear();
 	pre_order_iterator it=other.begin(), to=begin();
@@ -845,23 +822,23 @@ void tree<T, tree_node_allocator>::copy_(const tree<T, tree_node_allocator>& oth
 		++it;
 		}
 	if (other.nodemap) {
-		nodemap = std::make_unique<Nodemap<T, tree_node_allocator>>(*other.nodemap, this);
+		nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(*other.nodemap, this);
 		}
 	else {
 		nodemap.reset();
 		}
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::clear()
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::clear()
 	{
 	if(head)
 		while(head->next_sibling!=feet)
 			erase(pre_order_iterator(head->next_sibling));
 	}
 
-template<class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::erase_children(const iterator_base& it)
+template<class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it)
 	{
 //	std::cout << "erase_children " << it.node << std::endl;
 	if(it.node==0) return;
@@ -885,8 +862,8 @@ void tree<T, tree_node_allocator>::erase_children(const iterator_base& it)
 //	std::cout << "exit" << std::endl;
 	}
 
-template<class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::erase_right_siblings(const iterator_base& it)
+template<class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::erase_right_siblings(const iterator_base& it)
 	{
 	if(it.node==0) return;
 
@@ -909,8 +886,8 @@ void tree<T, tree_node_allocator>::erase_right_siblings(const iterator_base& it)
 	}
 	}
 
-template<class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::erase_left_siblings(const iterator_base& it)
+template<class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::erase_left_siblings(const iterator_base& it)
 	{
 	if(it.node==0) return;
 
@@ -933,9 +910,9 @@ void tree<T, tree_node_allocator>::erase_left_siblings(const iterator_base& it)
 	}
 	}
 
-template<class T, class tree_node_allocator>
+template<class T, class L, class tree_node_allocator>
 template<class iter>
-iter tree<T, tree_node_allocator>::erase(iter it)
+iter tree<T, L, tree_node_allocator>::erase(iter it)
 	{
 	tree_node *cur=it.node;
 	assert(cur!=head);
@@ -968,32 +945,32 @@ iter tree<T, tree_node_allocator>::erase(iter it)
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator tree<T, tree_node_allocator>::begin() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator tree<T, L, tree_node_allocator>::begin() const
 	{
 	return pre_order_iterator(head->next_sibling);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator tree<T, tree_node_allocator>::end() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator tree<T, L, tree_node_allocator>::end() const
 	{
 	return pre_order_iterator(feet);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::breadth_first_queued_iterator tree<T, tree_node_allocator>::begin_breadth_first() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::breadth_first_queued_iterator tree<T, L, tree_node_allocator>::begin_breadth_first() const
 	{
 	return breadth_first_queued_iterator(head->next_sibling);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::breadth_first_queued_iterator tree<T, tree_node_allocator>::end_breadth_first() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::breadth_first_queued_iterator tree<T, L, tree_node_allocator>::end_breadth_first() const
 	{
 	return breadth_first_queued_iterator();
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator tree<T, tree_node_allocator>::begin_post() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator tree<T, L, tree_node_allocator>::begin_post() const
 	{
 	tree_node *tmp=head->next_sibling;
 	if(tmp!=feet) {
@@ -1003,16 +980,16 @@ typename tree<T, tree_node_allocator>::post_order_iterator tree<T, tree_node_all
 	return post_order_iterator(tmp);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator tree<T, tree_node_allocator>::end_post() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator tree<T, L, tree_node_allocator>::end_post() const
 	{
 	return post_order_iterator(feet);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator tree<T, tree_node_allocator>::begin_fixed(const iterator_base& pos, unsigned int dp, bool walk_back) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator tree<T, L, tree_node_allocator>::begin_fixed(const iterator_base& pos, unsigned int dp, bool walk_back) const
 	{
-	typename tree<T, tree_node_allocator>::fixed_depth_iterator ret;
+	typename tree<T, L, tree_node_allocator>::fixed_depth_iterator ret;
 	ret.top_node=pos.node;
 
 	tree_node *tmp=pos.node;
@@ -1045,8 +1022,8 @@ typename tree<T, tree_node_allocator>::fixed_depth_iterator tree<T, tree_node_al
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator tree<T, tree_node_allocator>::end_fixed(const iterator_base& pos, unsigned int dp) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator tree<T, L, tree_node_allocator>::end_fixed(const iterator_base& pos, unsigned int dp) const
 	{
 	assert(1==0); // FIXME: not correct yet: use is_valid() as a temporary workaround
 	tree_node *tmp=pos.node;
@@ -1063,8 +1040,8 @@ typename tree<T, tree_node_allocator>::fixed_depth_iterator tree<T, tree_node_al
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::begin(const iterator_base& pos)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::begin(const iterator_base& pos)
 	{
 	assert(pos.node!=0);
 	if(pos.node->first_child==0) {
@@ -1073,16 +1050,16 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 	return pos.node->first_child;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::end(const iterator_base& pos)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::end(const iterator_base& pos)
 	{
 	sibling_iterator ret(0);
 	ret.parent_=pos.node;
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator>::begin_leaf() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator tree<T, L, tree_node_allocator>::begin_leaf() const
    {
    tree_node *tmp=head->next_sibling;
    if(tmp!=feet) {
@@ -1092,14 +1069,14 @@ typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator
    return leaf_iterator(tmp);
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator>::end_leaf() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator tree<T, L, tree_node_allocator>::end_leaf() const
    {
    return leaf_iterator(feet);
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::path_t tree<T, tree_node_allocator>::path_from_iterator(const iterator_base& iter, const iterator_base& top) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::path_t tree<T, L, tree_node_allocator>::path_from_iterator(const iterator_base& iter, const iterator_base& top) const
 	{
 	path_t path;
 	tree_node *walk=iter.node;
@@ -1120,8 +1097,8 @@ typename tree<T, tree_node_allocator>::path_t tree<T, tree_node_allocator>::path
 	return path;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::iterator tree<T, tree_node_allocator>::iterator_from_path(const path_t& path, const iterator_base& top) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::iterator tree<T, L, tree_node_allocator>::iterator_from_path(const path_t& path, const iterator_base& top) const
 	{
 	iterator it=top;
 	tree_node *walk=it.node;
@@ -1142,8 +1119,8 @@ typename tree<T, tree_node_allocator>::iterator tree<T, tree_node_allocator>::it
 	return it;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator>::begin_leaf(const iterator_base& top) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator tree<T, L, tree_node_allocator>::begin_leaf(const iterator_base& top) const
    {
 	tree_node *tmp=top.node;
 	while(tmp->first_child)
@@ -1151,15 +1128,15 @@ typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator
    return leaf_iterator(tmp, top.node);
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator>::end_leaf(const iterator_base& top) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator tree<T, L, tree_node_allocator>::end_leaf(const iterator_base& top) const
    {
    return leaf_iterator(top.node, top.node);
    }
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::parent(iter position)
+iter tree<T, L, tree_node_allocator>::parent(iter position)
 	{
 	if(position.node==0)
 		throw navigation_error("tree: attempt to navigate from null iterator.");
@@ -1170,9 +1147,9 @@ iter tree<T, tree_node_allocator>::parent(iter position)
 	return iter(position.node->parent);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::previous_sibling(iter position)
+iter tree<T, L, tree_node_allocator>::previous_sibling(iter position)
 	{
 	assert(position.node!=0);
 	iter ret(position);
@@ -1180,9 +1157,9 @@ iter tree<T, tree_node_allocator>::previous_sibling(iter position)
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::next_sibling(iter position)
+iter tree<T, L, tree_node_allocator>::next_sibling(iter position)
 	{
 	assert(position.node!=0);
 	iter ret(position);
@@ -1190,13 +1167,13 @@ iter tree<T, tree_node_allocator>::next_sibling(iter position)
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::next_at_same_depth(iter position) const
+iter tree<T, L, tree_node_allocator>::next_at_same_depth(iter position) const
 	{
 	// We make use of a temporary fixed_depth iterator to implement this.
 
-	typename tree<T, tree_node_allocator>::fixed_depth_iterator tmp(position.node);
+	typename tree<T, L, tree_node_allocator>::fixed_depth_iterator tmp(position.node);
 
 	++tmp;
 	return iter(tmp);
@@ -1235,16 +1212,16 @@ iter tree<T, tree_node_allocator>::next_at_same_depth(iter position) const
 	//	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::append_child(iter position)
+iter tree<T, L, tree_node_allocator>::append_child(iter position)
  	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
 	assert(position.node);
 
 	tree_node *tmp=std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
-	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp, tree_node_<T>());
+	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp, tree_node_<T, L>());
 	tmp->first_child=0;
 	tmp->last_child=0;
 
@@ -1265,16 +1242,16 @@ iter tree<T, tree_node_allocator>::append_child(iter position)
 	return tmp;
  	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::prepend_child(iter position)
+iter tree<T, L, tree_node_allocator>::prepend_child(iter position)
  	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
 	assert(position.node);
 
 	tree_node *tmp=std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
-	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp, tree_node_<T>());
+	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp, tree_node_<T, L>());
 	tmp->first_child=0;
 	tmp->last_child=0;
 
@@ -1294,9 +1271,9 @@ iter tree<T, tree_node_allocator>::prepend_child(iter position)
 	return tmp;
  	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::append_child(iter position, const T& x)
+iter tree<T, L, tree_node_allocator>::append_child(iter position, const T& x)
 	{
 	// If your program fails here you probably used 'append_child' to add the top
 	// node to an empty tree. From version 1.45 the top element should be added
@@ -1329,9 +1306,9 @@ iter tree<T, tree_node_allocator>::append_child(iter position, const T& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::append_child(iter position, T&& x)
+iter tree<T, L, tree_node_allocator>::append_child(iter position, T&& x)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1362,9 +1339,9 @@ iter tree<T, tree_node_allocator>::append_child(iter position, T&& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::prepend_child(iter position, const T& x)
+iter tree<T, L, tree_node_allocator>::prepend_child(iter position, const T& x)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1393,9 +1370,9 @@ iter tree<T, tree_node_allocator>::prepend_child(iter position, const T& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::prepend_child(iter position, T&& x)
+iter tree<T, L, tree_node_allocator>::prepend_child(iter position, T&& x)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1426,9 +1403,9 @@ iter tree<T, tree_node_allocator>::prepend_child(iter position, T&& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::append_child(iter position, iter other)
+iter tree<T, L, tree_node_allocator>::append_child(iter position, iter other)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1438,9 +1415,9 @@ iter tree<T, tree_node_allocator>::append_child(iter position, iter other)
 	return replace(aargh, other);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::prepend_child(iter position, iter other)
+iter tree<T, L, tree_node_allocator>::prepend_child(iter position, iter other)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1450,9 +1427,9 @@ iter tree<T, tree_node_allocator>::prepend_child(iter position, iter other)
 	return replace(aargh, other);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::append_children(iter position, sibling_iterator from, sibling_iterator to)
+iter tree<T, L, tree_node_allocator>::append_children(iter position, sibling_iterator from, sibling_iterator to)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1467,9 +1444,9 @@ iter tree<T, tree_node_allocator>::append_children(iter position, sibling_iterat
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::prepend_children(iter position, sibling_iterator from, sibling_iterator to)
+iter tree<T, L, tree_node_allocator>::prepend_children(iter position, sibling_iterator from, sibling_iterator to)
 	{
 	assert(position.node!=head);
 	assert(position.node!=feet);
@@ -1487,23 +1464,23 @@ iter tree<T, tree_node_allocator>::prepend_children(iter position, sibling_itera
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator tree<T, tree_node_allocator>::set_head(const T& x)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator tree<T, L, tree_node_allocator>::set_head(const T& x)
 	{
 	assert(head->next_sibling==feet);
 	return insert(iterator(feet), x);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator tree<T, tree_node_allocator>::set_head(T&& x)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator tree<T, L, tree_node_allocator>::set_head(T&& x)
 	{
 	assert(head->next_sibling==feet);
 	return insert(iterator(feet), x);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::insert(iter position, const T& x)
+iter tree<T, L, tree_node_allocator>::insert(iter position, const T& x)
 	{
 	if(position.node==0) {
 		position.node=feet; // Backward compatibility: when calling insert on a null node,
@@ -1535,9 +1512,9 @@ iter tree<T, tree_node_allocator>::insert(iter position, const T& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::insert(iter position, T&& x)
+iter tree<T, L, tree_node_allocator>::insert(iter position, T&& x)
 	{
 	if(position.node==0) {
 		position.node=feet; // Backward compatibility: when calling insert on a null node,
@@ -1568,8 +1545,8 @@ iter tree<T, tree_node_allocator>::insert(iter position, T&& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::insert(sibling_iterator position, const T& x)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::insert(sibling_iterator position, const T& x)
 	{
 	tree_node *tmp=std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
 	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp, x);
@@ -1602,8 +1579,8 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::insert(sibling_iterator position, T&& x)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::insert(sibling_iterator position, T&& x)
 	{
 	tree_node *tmp=std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
 	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp);
@@ -1638,9 +1615,9 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::insert_after(iter position, const T& x)
+iter tree<T, L, tree_node_allocator>::insert_after(iter position, const T& x)
 	{
 	tree_node *tmp=std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
 	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp, x);
@@ -1667,9 +1644,9 @@ iter tree<T, tree_node_allocator>::insert_after(iter position, const T& x)
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::insert_after(iter position, T&& x)
+iter tree<T, L, tree_node_allocator>::insert_after(iter position, T&& x)
 	{
 	tree_node *tmp=std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
 	std::allocator_traits<decltype(alloc_)>::construct(alloc_, tmp);
@@ -1698,9 +1675,9 @@ iter tree<T, tree_node_allocator>::insert_after(iter position, T&& x)
 	}
 
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::insert_subtree(iter position, const iterator_base& subtree)
+iter tree<T, L, tree_node_allocator>::insert_subtree(iter position, const iterator_base& subtree)
 	{
 	// insert dummy
 	iter it=insert(position, value_type());
@@ -1708,9 +1685,9 @@ iter tree<T, tree_node_allocator>::insert_subtree(iter position, const iterator_
 	return replace(it, subtree);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::insert_subtree_after(iter position, const iterator_base& subtree)
+iter tree<T, L, tree_node_allocator>::insert_subtree_after(iter position, const iterator_base& subtree)
 	{
 	// insert dummy
 	iter it=insert_after(position, value_type());
@@ -1718,9 +1695,9 @@ iter tree<T, tree_node_allocator>::insert_subtree_after(iter position, const ite
 	return replace(it, subtree);
 	}
 
-// template <class T, class tree_node_allocator>
+// template <class T, class L, class tree_node_allocator>
 // template <class iter>
-// iter tree<T, tree_node_allocator>::insert_subtree(sibling_iterator position, iter subtree)
+// iter tree<T, L, tree_node_allocator>::insert_subtree(sibling_iterator position, iter subtree)
 // 	{
 // 	// insert dummy
 // 	iter it(insert(position, value_type()));
@@ -1728,9 +1705,9 @@ iter tree<T, tree_node_allocator>::insert_subtree_after(iter position, const ite
 // 	return replace(it, subtree);
 // 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::replace(iter position, const T& x)
+iter tree<T, L, tree_node_allocator>::replace(iter position, const T& x)
 	{
 //	kp::destructor(&position.node->data);
 //	kp::constructor(&position.node->data, x);
@@ -1746,9 +1723,9 @@ iter tree<T, tree_node_allocator>::replace(iter position, const T& x)
 	return position;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class iter>
-iter tree<T, tree_node_allocator>::replace(iter position, const iterator_base& from)
+iter tree<T, L, tree_node_allocator>::replace(iter position, const iterator_base& from)
 	{
 	assert(position.node!=head);
 	tree_node *current_from=from.node;
@@ -1818,8 +1795,8 @@ iter tree<T, tree_node_allocator>::replace(iter position, const iterator_base& f
 	return current_to;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::replace(
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::replace(
 	sibling_iterator orig_begin,
 	sibling_iterator orig_end,
 	sibling_iterator new_begin,
@@ -1867,9 +1844,9 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::flatten(iter position)
+iter tree<T, L, tree_node_allocator>::flatten(iter position)
 	{
 	if(position.node->first_child==0)
 		return position;
@@ -1898,9 +1875,9 @@ iter tree<T, tree_node_allocator>::flatten(iter position)
 
 
 /******************** DONE TO HERE *******************************/
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-iter tree<T, tree_node_allocator>::reparent(iter position, sibling_iterator begin, sibling_iterator end)
+iter tree<T, L, tree_node_allocator>::reparent(iter position, sibling_iterator begin, sibling_iterator end)
 	{
 	tree_node *first=begin.node;
 	tree_node *last=first;
@@ -1951,15 +1928,15 @@ iter tree<T, tree_node_allocator>::reparent(iter position, sibling_iterator begi
 	return first;
 	}
 
-template <class T, class tree_node_allocator>
-template <typename iter> iter tree<T, tree_node_allocator>::reparent(iter position, iter from)
+template <class T, class L, class tree_node_allocator>
+template <typename iter> iter tree<T, L, tree_node_allocator>::reparent(iter position, iter from)
 	{
 	if(from.node->first_child==0) return position;
 	return reparent(position, from.node->first_child, end(from));
 	}
 
-template <class T, class tree_node_allocator>
-template <typename iter> iter tree<T, tree_node_allocator>::wrap(iter position, const T& x)
+template <class T, class L, class tree_node_allocator>
+template <typename iter> iter tree<T, L, tree_node_allocator>::wrap(iter position, const T& x)
 	{
 	assert(position.node!=0);
 	sibling_iterator fr=position, to=position;
@@ -1969,8 +1946,8 @@ template <typename iter> iter tree<T, tree_node_allocator>::wrap(iter position, 
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-template <typename iter> iter tree<T, tree_node_allocator>::wrap(iter from, iter to, const T& x)
+template <class T, class L, class tree_node_allocator>
+template <typename iter> iter tree<T, L, tree_node_allocator>::wrap(iter from, iter to, const T& x)
 	{
 	assert(from.node!=0);
 	iter ret = insert(from, x);
@@ -1978,8 +1955,8 @@ template <typename iter> iter tree<T, tree_node_allocator>::wrap(iter from, iter
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-template <typename iter> iter tree<T, tree_node_allocator>::move_after(iter target, iter source)
+template <class T, class L, class tree_node_allocator>
+template <typename iter> iter tree<T, L, tree_node_allocator>::move_after(iter target, iter source)
    {
    tree_node *dst=target.node;
    tree_node *src=source.node;
@@ -2009,8 +1986,8 @@ template <typename iter> iter tree<T, tree_node_allocator>::move_after(iter targ
    return src;
    }
 
-template <class T, class tree_node_allocator>
-template <typename iter> iter tree<T, tree_node_allocator>::move_before(iter target, iter source)
+template <class T, class L, class tree_node_allocator>
+template <typename iter> iter tree<T, L, tree_node_allocator>::move_before(iter target, iter source)
    {
    tree_node *dst=target.node;
    tree_node *src=source.node;
@@ -2041,8 +2018,8 @@ template <typename iter> iter tree<T, tree_node_allocator>::move_before(iter tar
    }
 
 // specialisation for sibling_iterators
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::move_before(sibling_iterator target,
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::move_before(sibling_iterator target,
 																													  sibling_iterator source)
 	{
 	tree_node *dst=target.node;
@@ -2083,8 +2060,8 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 	return src;
 	}
 
-template <class T, class tree_node_allocator>
-template <typename iter> iter tree<T, tree_node_allocator>::move_ontop(iter target, iter source)
+template <class T, class L, class tree_node_allocator>
+template <typename iter> iter tree<T, L, tree_node_allocator>::move_ontop(iter target, iter source)
 	{
 	tree_node *dst=target.node;
 	tree_node *src=source.node;
@@ -2140,8 +2117,8 @@ template <typename iter> iter tree<T, tree_node_allocator>::move_ontop(iter targ
 	}
 
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator> tree<T, tree_node_allocator>::move_out(iterator source)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator> tree<T, L, tree_node_allocator>::move_out(iterator source)
 	{
 	tree ret;
 	if (is_mapped()) nodemap->unmap_subtree(source);
@@ -2179,8 +2156,8 @@ tree<T, tree_node_allocator> tree<T, tree_node_allocator>::move_out(iterator sou
 	return ret; // A good compiler will move this, not copy.
 	}
 
-template <class T, class tree_node_allocator>
-template<typename iter> iter tree<T, tree_node_allocator>::move_in(iter loc, tree& other)
+template <class T, class L, class tree_node_allocator>
+template<typename iter> iter tree<T, L, tree_node_allocator>::move_in(iter loc, tree& other)
 	{
 	if(other.head->next_sibling==other.feet) return loc; // other tree is empty
 
@@ -2213,8 +2190,8 @@ template<typename iter> iter tree<T, tree_node_allocator>::move_in(iter loc, tre
 	return other_first_head;
 	}
 
-template <class T, class tree_node_allocator>
-template<typename iter> iter tree<T, tree_node_allocator>::move_in_below(iter loc, tree& other)
+template <class T, class L, class tree_node_allocator>
+template<typename iter> iter tree<T, L, tree_node_allocator>::move_in_below(iter loc, tree& other)
 	{
 	if(other.head->next_sibling==other.feet) return loc; // other tree is empty
 
@@ -2222,8 +2199,8 @@ template<typename iter> iter tree<T, tree_node_allocator>::move_in_below(iter lo
 	return move_in_as_nth_child(loc, n, other);
 	}
 
-template <class T, class tree_node_allocator>
-template<typename iter> iter tree<T, tree_node_allocator>::move_in_as_nth_child(iter loc, size_t n, tree& other)
+template <class T, class L, class tree_node_allocator>
+template<typename iter> iter tree<T, L, tree_node_allocator>::move_in_as_nth_child(iter loc, size_t n, tree& other)
 	{
 	if(other.head->next_sibling==other.feet) return loc; // other tree is empty
 
@@ -2283,8 +2260,8 @@ template<typename iter> iter tree<T, tree_node_allocator>::move_in_as_nth_child(
 	}
 
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::merge(sibling_iterator to1,   sibling_iterator to2,
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::merge(sibling_iterator to1,   sibling_iterator to2,
 														sibling_iterator from1, sibling_iterator from2,
 														bool duplicate_leaves)
 	{
@@ -2306,8 +2283,8 @@ void tree<T, tree_node_allocator>::merge(sibling_iterator to1,   sibling_iterato
 		}
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::merge(iterator to, iterator from, bool duplicate_leaves)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::merge(iterator to, iterator from, bool duplicate_leaves)
 	{
 	sibling_iterator to1(to);
 	sibling_iterator to2=to1;
@@ -2320,16 +2297,16 @@ void tree<T, tree_node_allocator>::merge(iterator to, iterator from, bool duplic
 	}
 
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::sort(sibling_iterator from, sibling_iterator to, bool deep)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::sort(sibling_iterator from, sibling_iterator to, bool deep)
 	{
 	std::less<T> comp;
 	sort(from, to, comp, deep);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class StrictWeakOrdering>
-void tree<T, tree_node_allocator>::sort(sibling_iterator from, sibling_iterator to,
+void tree<T, L, tree_node_allocator>::sort(sibling_iterator from, sibling_iterator to,
 													 StrictWeakOrdering comp, bool deep)
 	{
 	if(from==to) return;
@@ -2388,9 +2365,9 @@ void tree<T, tree_node_allocator>::sort(sibling_iterator from, sibling_iterator 
 	}
 
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class StrictWeakOrdering>
-bool tree<T, tree_node_allocator>::subtree_sort(sibling_iterator from,
+bool tree<T, L, tree_node_allocator>::subtree_sort(sibling_iterator from,
                                                sibling_iterator to,
                                                StrictWeakOrdering subtree_comp)
 	{
@@ -2433,25 +2410,25 @@ bool tree<T, tree_node_allocator>::subtree_sort(sibling_iterator from,
 
 
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-bool tree<T, tree_node_allocator>::equal(const iter& one_, const iter& two, const iter& three_) const
+bool tree<T, L, tree_node_allocator>::equal(const iter& one_, const iter& two, const iter& three_) const
 	{
 	std::equal_to<T> comp;
 	return equal(one_, two, three_, comp);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter>
-bool tree<T, tree_node_allocator>::equal_subtree(const iter& one_, const iter& two_) const
+bool tree<T, L, tree_node_allocator>::equal_subtree(const iter& one_, const iter& two_) const
 	{
 	std::equal_to<T> comp;
 	return equal_subtree(one_, two_, comp);
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter, class BinaryPredicate>
-bool tree<T, tree_node_allocator>::equal(const iter& one_, const iter& two, const iter& three_, BinaryPredicate fun) const
+bool tree<T, L, tree_node_allocator>::equal(const iter& one_, const iter& two, const iter& three_, BinaryPredicate fun) const
 	{
 	pre_order_iterator one(one_), three(three_);
 
@@ -2468,9 +2445,9 @@ bool tree<T, tree_node_allocator>::equal(const iter& one_, const iter& two, cons
 	return true;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <typename iter, class BinaryPredicate>
-bool tree<T, tree_node_allocator>::equal_subtree(const iter& one_, const iter& two_, BinaryPredicate fun) const
+bool tree<T, L, tree_node_allocator>::equal_subtree(const iter& one_, const iter& two_, BinaryPredicate fun) const
 	{
 	pre_order_iterator one(one_), two(two_);
 
@@ -2480,8 +2457,8 @@ bool tree<T, tree_node_allocator>::equal_subtree(const iter& one_, const iter& t
 	}
 
 // FIXME: BELOW NEEDS ATTENTION IN REPLACE
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator> tree<T, tree_node_allocator>::subtree(sibling_iterator from, sibling_iterator to) const
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator> tree<T, L, tree_node_allocator>::subtree(sibling_iterator from, sibling_iterator to) const
 	{
 	assert(from!=to); // if from==to, the range is empty, hence no tree to return.
 
@@ -2492,8 +2469,8 @@ tree<T, tree_node_allocator> tree<T, tree_node_allocator>::subtree(sibling_itera
 	}
 
 // FIXME: BELOW NEEDS ATTENTION IN REPLACE
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::subtree(tree& tmp, sibling_iterator from, sibling_iterator to) const
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::subtree(tree& tmp, sibling_iterator from, sibling_iterator to) const
 	{
 	assert(from!=to); // if from==to, the range is empty, hence no tree to return.
 
@@ -2501,8 +2478,8 @@ void tree<T, tree_node_allocator>::subtree(tree& tmp, sibling_iterator from, sib
 	tmp.replace(tmp.begin(), tmp.end(), from, to);
 	}
 
-template <class T, class tree_node_allocator>
-size_t tree<T, tree_node_allocator>::size() const
+template <class T, class L, class tree_node_allocator>
+size_t tree<T, L, tree_node_allocator>::size() const
 	{
 	size_t i=0;
 	pre_order_iterator it=begin(), eit=end();
@@ -2513,8 +2490,8 @@ size_t tree<T, tree_node_allocator>::size() const
 	return i;
 	}
 
-template <class T, class tree_node_allocator>
-size_t tree<T, tree_node_allocator>::size(const iterator_base& top) const
+template <class T, class L, class tree_node_allocator>
+size_t tree<T, L, tree_node_allocator>::size(const iterator_base& top) const
 	{
 	size_t i=0;
 	pre_order_iterator it=top, eit=top;
@@ -2527,15 +2504,15 @@ size_t tree<T, tree_node_allocator>::size(const iterator_base& top) const
 	return i;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::empty() const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::empty() const
 	{
 	pre_order_iterator it=begin(), eit=end();
 	return (it==eit);
 	}
 
-template <class T, class tree_node_allocator>
-int tree<T, tree_node_allocator>::depth(const iterator_base& it)
+template <class T, class L, class tree_node_allocator>
+int tree<T, L, tree_node_allocator>::depth(const iterator_base& it)
 	{
 	tree_node* pos=it.node;
 	assert(pos!=0);
@@ -2547,8 +2524,8 @@ int tree<T, tree_node_allocator>::depth(const iterator_base& it)
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-int tree<T, tree_node_allocator>::depth(const iterator_base& it, const iterator_base& root)
+template <class T, class L, class tree_node_allocator>
+int tree<T, L, tree_node_allocator>::depth(const iterator_base& it, const iterator_base& root)
 	{
 	tree_node* pos=it.node;
 	assert(pos!=0);
@@ -2560,9 +2537,9 @@ int tree<T, tree_node_allocator>::depth(const iterator_base& it, const iterator_
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class Predicate>
-int tree<T, tree_node_allocator>::depth(const iterator_base& it, Predicate p)
+int tree<T, L, tree_node_allocator>::depth(const iterator_base& it, Predicate p)
 	{
 	tree_node* pos=it.node;
 	assert(pos!=0);
@@ -2575,9 +2552,9 @@ int tree<T, tree_node_allocator>::depth(const iterator_base& it, Predicate p)
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 template <class Predicate>
-int tree<T, tree_node_allocator>::distance(const iterator_base& top, const iterator_base& bottom, Predicate p)
+int tree<T, L, tree_node_allocator>::distance(const iterator_base& top, const iterator_base& bottom, Predicate p)
 	{
 	tree_node* pos=bottom.node;
 	assert(pos!=0);
@@ -2590,8 +2567,8 @@ int tree<T, tree_node_allocator>::distance(const iterator_base& top, const itera
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-int tree<T, tree_node_allocator>::max_depth() const
+template <class T, class L, class tree_node_allocator>
+int tree<T, L, tree_node_allocator>::max_depth() const
 	{
 	int maxd=-1;
 	for(tree_node *it = head->next_sibling; it!=feet; it=it->next_sibling)
@@ -2601,8 +2578,8 @@ int tree<T, tree_node_allocator>::max_depth() const
 	}
 
 
-template <class T, class tree_node_allocator>
-int tree<T, tree_node_allocator>::max_depth(const iterator_base& pos) const
+template <class T, class L, class tree_node_allocator>
+int tree<T, L, tree_node_allocator>::max_depth(const iterator_base& pos) const
 	{
 	tree_node *tmp=pos.node;
 
@@ -2630,8 +2607,8 @@ int tree<T, tree_node_allocator>::max_depth(const iterator_base& pos) const
 		}
 	}
 
-template <class T, class tree_node_allocator>
-unsigned int tree<T, tree_node_allocator>::number_of_children(const iterator_base& it)
+template <class T, class L, class tree_node_allocator>
+unsigned int tree<T, L, tree_node_allocator>::number_of_children(const iterator_base& it)
 	{
 	tree_node *pos=it.node->first_child;
 	if(pos==0) return 0;
@@ -2646,8 +2623,8 @@ unsigned int tree<T, tree_node_allocator>::number_of_children(const iterator_bas
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-unsigned int tree<T, tree_node_allocator>::number_of_siblings(const iterator_base& it) const
+template <class T, class L, class tree_node_allocator>
+unsigned int tree<T, L, tree_node_allocator>::number_of_siblings(const iterator_base& it) const
 	{
 	tree_node *pos=it.node;
 	unsigned int ret=0;
@@ -2670,8 +2647,8 @@ unsigned int tree<T, tree_node_allocator>::number_of_siblings(const iterator_bas
 	return ret;
 	}
 
-template<class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::swap(tree& other)
+template<class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::swap(tree& other)
 	{
 	if constexpr(std::allocator_traits<tree_node_allocator>:: propagate_on_container_swap::value) {
 		std::swap(alloc_, other.alloc_);
@@ -2683,8 +2660,8 @@ void tree<T, tree_node_allocator>::swap(tree& other)
 	std::swap(nodemap, other.nodemap);
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::swap(sibling_iterator it)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::swap(sibling_iterator it)
 	{
 	tree_node *nxt=it.node->next_sibling;
 	if(nxt) {
@@ -2704,8 +2681,8 @@ void tree<T, tree_node_allocator>::swap(sibling_iterator it)
 		}
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::swap(iterator one, iterator two)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::swap(iterator one, iterator two)
 	{
 	// if one and two are adjacent siblings, use the sibling swap
 	if(one.node->next_sibling==two.node) swap(one);
@@ -2742,7 +2719,7 @@ void tree<T, tree_node_allocator>::swap(iterator one, iterator two)
 	}
 
 // template <class BinaryPredicate>
-// tree<T, tree_node_allocator>::iterator tree<T, tree_node_allocator>::find_subtree(
+// tree<T, L, tree_node_allocator>::iterator tree<T, L, tree_node_allocator>::find_subtree(
 // 	sibling_iterator subfrom, sibling_iterator subto, iterator from, iterator to,
 // 	BinaryPredicate fun) const
 // 	{
@@ -2755,8 +2732,8 @@ void tree<T, tree_node_allocator>::swap(iterator one, iterator two)
 // 	return to;
 // 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::is_in_subtree(const iterator_base& it, const iterator_base& top) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::is_in_subtree(const iterator_base& it, const iterator_base& top) const
    {
 	sibling_iterator first=top;
 	sibling_iterator last=first;
@@ -2764,8 +2741,8 @@ bool tree<T, tree_node_allocator>::is_in_subtree(const iterator_base& it, const 
 	return is_in_subtree(it, first, last);
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::is_in_subtree(const iterator_base& it, const iterator_base& begin,
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::is_in_subtree(const iterator_base& it, const iterator_base& begin,
 																 const iterator_base& end) const
 	{
 	// FIXME: this should be optimised.
@@ -2777,22 +2754,22 @@ bool tree<T, tree_node_allocator>::is_in_subtree(const iterator_base& it, const 
 	return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::is_valid(const iterator_base& it) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::is_valid(const iterator_base& it) const
 	{
 	if(it.node==0 || it.node==feet || it.node==head) return false;
 	else return true;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::is_head(const iterator_base& it)
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::is_head(const iterator_base& it)
   	{
 	if(it.node->parent==0) return true;
 	return false;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::iterator tree<T, tree_node_allocator>::lowest_common_ancestor(
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::iterator tree<T, L, tree_node_allocator>::lowest_common_ancestor(
 	const iterator_base& one, const iterator_base& two) const
 	{
 	std::set<iterator, iterator_base_less> parents;
@@ -2816,8 +2793,8 @@ typename tree<T, tree_node_allocator>::iterator tree<T, tree_node_allocator>::lo
 	return walk;
 	}
 
-template <class T, class tree_node_allocator>
-unsigned int tree<T, tree_node_allocator>::index(sibling_iterator it) const
+template <class T, class L, class tree_node_allocator>
+unsigned int tree<T, L, tree_node_allocator>::index(sibling_iterator it) const
 	{
 	unsigned int ind=0;
 	if(it.node->parent==0) {
@@ -2835,8 +2812,8 @@ unsigned int tree<T, tree_node_allocator>::index(sibling_iterator it) const
 	return ind;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::sibling(const iterator_base& it, unsigned int num) const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::sibling(const iterator_base& it, unsigned int num) const
    {
    tree_node *tmp;
    if(it.node->parent==0) {
@@ -2857,8 +2834,8 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
    return tmp;
    }
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::debug_verify_consistency() const
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::debug_verify_consistency() const
 	{
 	iterator it=begin();
 	size_t labelled_count = 0;
@@ -2886,8 +2863,8 @@ void tree<T, tree_node_allocator>::debug_verify_consistency() const
 	assert(!is_mapped() || nodemap->size() == labelled_count);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::child(const iterator_base& it, unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::child(const iterator_base& it, unsigned int num)
 	{
 	tree_node *tmp=it.node->first_child;
 	while(num-- != 0) {
@@ -2906,88 +2883,88 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 
 // Iterator base
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::iterator_base::iterator_base()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::iterator_base::iterator_base()
 	: node(0), skip_current_children_(false)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::iterator_base::iterator_base(tree_node *tn)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::iterator_base::iterator_base(tree_node *tn)
 	: node(tn), skip_current_children_(false)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-T& tree<T, tree_node_allocator>::iterator_base::operator*() const
+template <class T, class L, class tree_node_allocator>
+T& tree<T, L, tree_node_allocator>::iterator_base::operator*() const
 	{
 	return node->data;
 	}
 
-template <class T, class tree_node_allocator>
-T* tree<T, tree_node_allocator>::iterator_base::operator->() const
+template <class T, class L, class tree_node_allocator>
+T* tree<T, L, tree_node_allocator>::iterator_base::operator->() const
 	{
 	return &(node->data);
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::post_order_iterator::operator!=(const post_order_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::post_order_iterator::operator!=(const post_order_iterator& other) const
 	{
 	if(other.node!=this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::post_order_iterator::operator==(const post_order_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::post_order_iterator::operator==(const post_order_iterator& other) const
 	{
 	if(other.node==this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::pre_order_iterator::operator!=(const pre_order_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::pre_order_iterator::operator!=(const pre_order_iterator& other) const
 	{
 	if(other.node!=this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::pre_order_iterator::operator==(const pre_order_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::pre_order_iterator::operator==(const pre_order_iterator& other) const
 	{
 	if(other.node==this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::sibling_iterator::operator!=(const sibling_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::sibling_iterator::operator!=(const sibling_iterator& other) const
 	{
 	if(other.node!=this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::sibling_iterator::operator==(const sibling_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::sibling_iterator::operator==(const sibling_iterator& other) const
 	{
 	if(other.node==this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::leaf_iterator::operator!=(const leaf_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::leaf_iterator::operator!=(const leaf_iterator& other) const
    {
    if(other.node!=this->node) return true;
    else return false;
    }
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::leaf_iterator::operator==(const leaf_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::leaf_iterator::operator==(const leaf_iterator& other) const
    {
    if(other.node==this->node && other.top_node==this->top_node) return true;
    else return false;
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::iterator_base::begin() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::iterator_base::begin() const
 	{
 	if(node->first_child==0)
 		return end();
@@ -2997,28 +2974,28 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::iterator_base::end() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::iterator_base::end() const
 	{
 	sibling_iterator ret(0);
 	ret.parent_=node;
 	return ret;
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::iterator_base::skip_children()
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::iterator_base::skip_children()
 	{
 	skip_current_children_=true;
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::iterator_base::skip_children(bool skip)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::iterator_base::skip_children(bool skip)
    {
    skip_current_children_=skip;
    }
 
-template <class T, class tree_node_allocator>
-unsigned int tree<T, tree_node_allocator>::iterator_base::number_of_children() const
+template <class T, class L, class tree_node_allocator>
+unsigned int tree<T, L, tree_node_allocator>::iterator_base::number_of_children() const
 	{
 	tree_node *pos=node->first_child;
 	if(pos==0) return 0;
@@ -3035,26 +3012,26 @@ unsigned int tree<T, tree_node_allocator>::iterator_base::number_of_children() c
 
 // Pre-order iterator
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::pre_order_iterator::pre_order_iterator()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::pre_order_iterator::pre_order_iterator()
 	: iterator_base(0)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::pre_order_iterator::pre_order_iterator(tree_node *tn)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::pre_order_iterator::pre_order_iterator(tree_node *tn)
 	: iterator_base(tn)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::pre_order_iterator::pre_order_iterator(const iterator_base &other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::pre_order_iterator::pre_order_iterator(const iterator_base &other)
 	: iterator_base(other.node)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::pre_order_iterator::pre_order_iterator(const sibling_iterator& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::pre_order_iterator::pre_order_iterator(const sibling_iterator& other)
 	: iterator_base(other.node)
 	{
 	if(this->node==0) {
@@ -3067,8 +3044,8 @@ tree<T, tree_node_allocator>::pre_order_iterator::pre_order_iterator(const sibli
 		}
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_allocator>::pre_order_iterator::operator++()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator& tree<T, L, tree_node_allocator>::pre_order_iterator::operator++()
 	{
 	assert(this->node!=0);
 	if(!this->skip_current_children_ && this->node->first_child != 0) {
@@ -3086,8 +3063,8 @@ typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_all
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_allocator>::pre_order_iterator::operator--()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator& tree<T, L, tree_node_allocator>::pre_order_iterator::operator--()
 	{
 	assert(this->node!=0);
 	if(this->node->prev_sibling) {
@@ -3103,32 +3080,32 @@ typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_all
 	return *this;
 }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator tree<T, tree_node_allocator>::pre_order_iterator::operator++(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator tree<T, L, tree_node_allocator>::pre_order_iterator::operator++(int)
 	{
 	pre_order_iterator copy = *this;
 	++(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_allocator>::pre_order_iterator::next_skip_children()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator& tree<T, L, tree_node_allocator>::pre_order_iterator::next_skip_children()
    {
 	(*this).skip_children();
 	(*this)++;
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator tree<T, tree_node_allocator>::pre_order_iterator::operator--(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator tree<T, L, tree_node_allocator>::pre_order_iterator::operator--(int)
 {
   pre_order_iterator copy = *this;
   --(*this);
   return copy;
 }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_allocator>::pre_order_iterator::operator+=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator& tree<T, L, tree_node_allocator>::pre_order_iterator::operator+=(unsigned int num)
 	{
 	while(num>0) {
 		++(*this);
@@ -3137,8 +3114,8 @@ typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_all
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_allocator>::pre_order_iterator::operator-=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::pre_order_iterator& tree<T, L, tree_node_allocator>::pre_order_iterator::operator-=(unsigned int num)
 	{
 	while(num>0) {
 		--(*this);
@@ -3151,26 +3128,26 @@ typename tree<T, tree_node_allocator>::pre_order_iterator& tree<T, tree_node_all
 
 // Post-order iterator
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::post_order_iterator::post_order_iterator()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::post_order_iterator::post_order_iterator()
 	: iterator_base(0)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::post_order_iterator::post_order_iterator(tree_node *tn)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::post_order_iterator::post_order_iterator(tree_node *tn)
 	: iterator_base(tn)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::post_order_iterator::post_order_iterator(const iterator_base &other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::post_order_iterator::post_order_iterator(const iterator_base &other)
 	: iterator_base(other.node)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::post_order_iterator::post_order_iterator(const sibling_iterator& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::post_order_iterator::post_order_iterator(const sibling_iterator& other)
 	: iterator_base(other.node)
 	{
 	if(this->node==0) {
@@ -3183,8 +3160,8 @@ tree<T, tree_node_allocator>::post_order_iterator::post_order_iterator(const sib
 		}
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_allocator>::post_order_iterator::operator++()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator& tree<T, L, tree_node_allocator>::post_order_iterator::operator++()
 	{
 	assert(this->node!=0);
 	if(this->node->next_sibling==0) {
@@ -3204,8 +3181,8 @@ typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_al
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_allocator>::post_order_iterator::operator--()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator& tree<T, L, tree_node_allocator>::post_order_iterator::operator--()
 	{
 	assert(this->node!=0);
 	if(this->skip_current_children_ || this->node->last_child==0) {
@@ -3220,16 +3197,16 @@ typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_al
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator tree<T, tree_node_allocator>::post_order_iterator::operator++(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator tree<T, L, tree_node_allocator>::post_order_iterator::operator++(int)
 	{
 	post_order_iterator copy = *this;
 	++(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator tree<T, tree_node_allocator>::post_order_iterator::operator--(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator tree<T, L, tree_node_allocator>::post_order_iterator::operator--(int)
 	{
 	post_order_iterator copy = *this;
 	--(*this);
@@ -3237,8 +3214,8 @@ typename tree<T, tree_node_allocator>::post_order_iterator tree<T, tree_node_all
 	}
 
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_allocator>::post_order_iterator::operator+=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator& tree<T, L, tree_node_allocator>::post_order_iterator::operator+=(unsigned int num)
 	{
 	while(num>0) {
 		++(*this);
@@ -3247,8 +3224,8 @@ typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_al
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_allocator>::post_order_iterator::operator-=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::post_order_iterator& tree<T, L, tree_node_allocator>::post_order_iterator::operator-=(unsigned int num)
 	{
 	while(num>0) {
 		--(*this);
@@ -3257,8 +3234,8 @@ typename tree<T, tree_node_allocator>::post_order_iterator& tree<T, tree_node_al
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::post_order_iterator::descend_all()
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::post_order_iterator::descend_all()
 	{
 	assert(this->node!=0);
 	while(this->node->first_child)
@@ -3268,42 +3245,42 @@ void tree<T, tree_node_allocator>::post_order_iterator::descend_all()
 
 // Breadth-first iterator
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::breadth_first_queued_iterator::breadth_first_queued_iterator()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::breadth_first_queued_iterator()
 	: iterator_base()
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::breadth_first_queued_iterator::breadth_first_queued_iterator(tree_node *tn)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::breadth_first_queued_iterator(tree_node *tn)
 	: iterator_base(tn)
 	{
 	traversal_queue.push(tn);
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::breadth_first_queued_iterator::breadth_first_queued_iterator(const iterator_base& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::breadth_first_queued_iterator(const iterator_base& other)
 	: iterator_base(other.node)
 	{
 	traversal_queue.push(other.node);
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::breadth_first_queued_iterator::operator!=(const breadth_first_queued_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::operator!=(const breadth_first_queued_iterator& other) const
 	{
 	if(other.node!=this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::breadth_first_queued_iterator::operator==(const breadth_first_queued_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::operator==(const breadth_first_queued_iterator& other) const
 	{
 	if(other.node==this->node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::breadth_first_queued_iterator& tree<T, tree_node_allocator>::breadth_first_queued_iterator::operator++()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::breadth_first_queued_iterator& tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::operator++()
 	{
 	assert(this->node!=0);
 
@@ -3321,16 +3298,16 @@ typename tree<T, tree_node_allocator>::breadth_first_queued_iterator& tree<T, tr
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::breadth_first_queued_iterator tree<T, tree_node_allocator>::breadth_first_queued_iterator::operator++(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::breadth_first_queued_iterator tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::operator++(int)
 	{
 	breadth_first_queued_iterator copy = *this;
 	++(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::breadth_first_queued_iterator& tree<T, tree_node_allocator>::breadth_first_queued_iterator::operator+=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::breadth_first_queued_iterator& tree<T, L, tree_node_allocator>::breadth_first_queued_iterator::operator+=(unsigned int num)
 	{
 	while(num>0) {
 		++(*this);
@@ -3343,38 +3320,38 @@ typename tree<T, tree_node_allocator>::breadth_first_queued_iterator& tree<T, tr
 
 // Fixed depth iterator
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator()
 	: iterator_base()
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(tree_node *tn)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(tree_node *tn)
 	: iterator_base(tn), top_node(0)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(const iterator_base& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(const iterator_base& other)
 	: iterator_base(other.node), top_node(0)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(const sibling_iterator& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(const sibling_iterator& other)
 	: iterator_base(other.node), top_node(0)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(const fixed_depth_iterator& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::fixed_depth_iterator::fixed_depth_iterator(const fixed_depth_iterator& other)
 	: iterator_base(other.node), top_node(other.top_node)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::fixed_depth_iterator::swap(fixed_depth_iterator& first, fixed_depth_iterator& second)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::fixed_depth_iterator::swap(fixed_depth_iterator& first, fixed_depth_iterator& second)
 	{
 	// if (is_mapped()) nodemap->unmap_subtree(first);
 	// if (is_mapped()) nodemap->unmap_subtree(second);
@@ -3385,29 +3362,29 @@ void tree<T, tree_node_allocator>::fixed_depth_iterator::swap(fixed_depth_iterat
 	std::swap(first.top_node, second.top_node);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_allocator>::fixed_depth_iterator::operator=(fixed_depth_iterator other)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator& tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator=(fixed_depth_iterator other)
 	{
 	swap(*this, other);
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::fixed_depth_iterator::operator==(const fixed_depth_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator==(const fixed_depth_iterator& other) const
 	{
 	if(other.node==this->node && other.top_node==top_node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::fixed_depth_iterator::operator!=(const fixed_depth_iterator& other) const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator!=(const fixed_depth_iterator& other) const
 	{
 	if(other.node!=this->node || other.top_node!=top_node) return true;
 	else return false;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_allocator>::fixed_depth_iterator::operator++()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator& tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator++()
 	{
 	assert(this->node!=0);
 
@@ -3446,8 +3423,8 @@ typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_a
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_allocator>::fixed_depth_iterator::operator--()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator& tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator--()
 	{
 	assert(this->node!=0);
 
@@ -3508,24 +3485,24 @@ typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_a
 //	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator tree<T, tree_node_allocator>::fixed_depth_iterator::operator++(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator++(int)
 	{
 	fixed_depth_iterator copy = *this;
 	++(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator tree<T, tree_node_allocator>::fixed_depth_iterator::operator--(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator--(int)
    {
 	fixed_depth_iterator copy = *this;
 	--(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_allocator>::fixed_depth_iterator::operator-=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator& tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator-=(unsigned int num)
 	{
 	while(num>0) {
 		--(*this);
@@ -3534,8 +3511,8 @@ typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_a
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_allocator>::fixed_depth_iterator::operator+=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::fixed_depth_iterator& tree<T, L, tree_node_allocator>::fixed_depth_iterator::operator+=(unsigned int num)
 	{
 	while(num>0) {
 		++(*this);
@@ -3547,35 +3524,35 @@ typename tree<T, tree_node_allocator>::fixed_depth_iterator& tree<T, tree_node_a
 
 // Sibling iterator
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::sibling_iterator::sibling_iterator()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::sibling_iterator::sibling_iterator()
 	: iterator_base()
 	{
 	set_parent_();
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::sibling_iterator::sibling_iterator(tree_node *tn)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::sibling_iterator::sibling_iterator(tree_node *tn)
 	: iterator_base(tn)
 	{
 	set_parent_();
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::sibling_iterator::sibling_iterator(const iterator_base& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::sibling_iterator::sibling_iterator(const iterator_base& other)
 	: iterator_base(other.node)
 	{
 	set_parent_();
 	}
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::sibling_iterator::sibling_iterator(const sibling_iterator& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::sibling_iterator::sibling_iterator(const sibling_iterator& other)
 	: iterator_base(other), parent_(other.parent_)
 	{
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::sibling_iterator::swap(sibling_iterator& first, sibling_iterator& second)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::sibling_iterator::swap(sibling_iterator& first, sibling_iterator& second)
 	{
 	// if (is_mapped()) nodemap->unmap_subtree(first);
 	// if (is_mapped()) nodemap->unmap_subtree(second);
@@ -3587,15 +3564,15 @@ void tree<T, tree_node_allocator>::sibling_iterator::swap(sibling_iterator& firs
 	}
 
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_allocator>::sibling_iterator::operator=(sibling_iterator other)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator& tree<T, L, tree_node_allocator>::sibling_iterator::operator=(sibling_iterator other)
 	{
 	swap(*this, other);
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::sibling_iterator::set_parent_()
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::sibling_iterator::set_parent_()
 	{
 	parent_=0;
 	if(this->node==0) return;
@@ -3603,16 +3580,16 @@ void tree<T, tree_node_allocator>::sibling_iterator::set_parent_()
 		parent_=this->node->parent;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_allocator>::sibling_iterator::operator++()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator& tree<T, L, tree_node_allocator>::sibling_iterator::operator++()
 	{
 	if(this->node)
 		this->node=this->node->next_sibling;
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_allocator>::sibling_iterator::operator--()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator& tree<T, L, tree_node_allocator>::sibling_iterator::operator--()
 	{
 	if(this->node) this->node=this->node->prev_sibling;
 	else {
@@ -3622,24 +3599,24 @@ typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_alloc
 	return *this;
 }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::sibling_iterator::operator++(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::sibling_iterator::operator++(int)
 	{
 	sibling_iterator copy = *this;
 	++(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_allocator>::sibling_iterator::operator--(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_allocator>::sibling_iterator::operator--(int)
 	{
 	sibling_iterator copy = *this;
 	--(*this);
 	return copy;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_allocator>::sibling_iterator::operator+=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator& tree<T, L, tree_node_allocator>::sibling_iterator::operator+=(unsigned int num)
 	{
 	while(num>0) {
 		++(*this);
@@ -3648,8 +3625,8 @@ typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_alloc
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_allocator>::sibling_iterator::operator-=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::sibling_iterator& tree<T, L, tree_node_allocator>::sibling_iterator::operator-=(unsigned int num)
 	{
 	while(num>0) {
 		--(*this);
@@ -3658,41 +3635,41 @@ typename tree<T, tree_node_allocator>::sibling_iterator& tree<T, tree_node_alloc
 	return (*this);
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::tree_node *tree<T, tree_node_allocator>::sibling_iterator::range_first() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::tree_node *tree<T, L, tree_node_allocator>::sibling_iterator::range_first() const
 	{
 	tree_node *tmp=parent_->first_child;
 	return tmp;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::tree_node *tree<T, tree_node_allocator>::sibling_iterator::range_last() const
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::tree_node *tree<T, L, tree_node_allocator>::sibling_iterator::range_last() const
 	{
 	return parent_->last_child;
 	}
 
 // Leaf iterator
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::leaf_iterator::leaf_iterator()
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::leaf_iterator::leaf_iterator()
    : iterator_base(0), top_node(0)
    {
    }
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::leaf_iterator::leaf_iterator(tree_node *tn, tree_node *top)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::leaf_iterator::leaf_iterator(tree_node *tn, tree_node *top)
    : iterator_base(tn), top_node(top)
    {
    }
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::leaf_iterator::leaf_iterator(const iterator_base &other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::leaf_iterator::leaf_iterator(const iterator_base &other)
    : iterator_base(other.node), top_node(0)
    {
    }
 
-template <class T, class tree_node_allocator>
-tree<T, tree_node_allocator>::leaf_iterator::leaf_iterator(const sibling_iterator& other)
+template <class T, class L, class tree_node_allocator>
+tree<T, L, tree_node_allocator>::leaf_iterator::leaf_iterator(const sibling_iterator& other)
    : iterator_base(other.node), top_node(0)
    {
    if(this->node==0) {
@@ -3704,8 +3681,8 @@ tree<T, tree_node_allocator>::leaf_iterator::leaf_iterator(const sibling_iterato
       }
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocator>::leaf_iterator::operator++()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator& tree<T, L, tree_node_allocator>::leaf_iterator::operator++()
    {
 	assert(this->node!=0);
 	if(this->node->first_child!=0) { // current node is no longer leaf (children got added)
@@ -3725,8 +3702,8 @@ typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocato
 	return *this;
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocator>::leaf_iterator::operator--()
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator& tree<T, L, tree_node_allocator>::leaf_iterator::operator--()
    {
 	assert(this->node!=0);
 	while (this->node->prev_sibling==0) {
@@ -3740,16 +3717,16 @@ typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocato
 	return *this;
 	}
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator>::leaf_iterator::operator++(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator tree<T, L, tree_node_allocator>::leaf_iterator::operator++(int)
    {
    leaf_iterator copy = *this;
    ++(*this);
    return copy;
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator>::leaf_iterator::operator--(int)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator tree<T, L, tree_node_allocator>::leaf_iterator::operator--(int)
    {
    leaf_iterator copy = *this;
    --(*this);
@@ -3757,8 +3734,8 @@ typename tree<T, tree_node_allocator>::leaf_iterator tree<T, tree_node_allocator
    }
 
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocator>::leaf_iterator::operator+=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator& tree<T, L, tree_node_allocator>::leaf_iterator::operator+=(unsigned int num)
    {
    while(num>0) {
       ++(*this);
@@ -3767,8 +3744,8 @@ typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocato
    return (*this);
    }
 
-template <class T, class tree_node_allocator>
-typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocator>::leaf_iterator::operator-=(unsigned int num)
+template <class T, class L, class tree_node_allocator>
+typename tree<T, L, tree_node_allocator>::leaf_iterator& tree<T, L, tree_node_allocator>::leaf_iterator::operator-=(unsigned int num)
    {
    while(num>0) {
       --(*this);
@@ -3779,48 +3756,49 @@ typename tree<T, tree_node_allocator>::leaf_iterator& tree<T, tree_node_allocato
 
 
 // The labeller for the subtrees is defined and owned by the caller.
-template <class T>
+template <class T, class L>
 class SubtreeLabeller {
 public:
     virtual ~SubtreeLabeller() = default;
-    virtual label_t<T> get_label(tree_node_<T>* n) const = 0;
-    virtual label_t<T> label(tree_node_<T>* n) = 0;
+    
+	// Returns 
+    virtual L label(tree_node_<T, L>* n) = 0;
 };
 
 
 
 /// Nodemap class for providing a map of a tree object
-template <class T, class tree_node_allocator>
+template <class T, class L, class tree_node_allocator>
 class Nodemap {
 	/*
-	* A nodemap is a dictionary for looking up nodes throughout the tree.
-	*
-	* Pointers to tree nodes are stored in a map (using the node name as key),
-	* whose value is a vector with index corresponding to the depth of the node
-	* in the tree.
-	*
-	* For example, the tree   A->B, A->C would be stored as
-	* map['A'] = [set(A_ptr)]
-	* map['B'] = [set(), set(B_ptr)]
-	* map['C'] = [set(), set(C_ptr)]
-	*
-	* The length of the 'depth vector' is increased when needed.
-	* It is decreased only under a map cleanup routine.
-	*
-	*/
+	 * A nodemap is a dictionary for looking up nodes throughout the tree.
+	 *
+	 * Pointers to tree nodes are stored in a map (using the node name as key),
+	 * whose value is a vector with index corresponding to the depth of the node
+	 * in the tree.
+	 *
+	 * For example, the tree   A->B, A->C would be stored as
+	 * map['A'] = [set(A_ptr)]
+	 * map['B'] = [set(), set(B_ptr)]
+	 * map['C'] = [set(), set(C_ptr)]
+	 *
+	 * The length of the 'depth vector' is increased when needed.
+	 * It is decreased only under a map cleanup routine.
+	 *
+	 */
 
 	public:
-		typedef tree_node_<T>                     tree_node_t;
-		typedef std::unordered_set<tree_node_t*>  node_set_t;
-		typedef std::vector<node_set_t>           node_sets_t;
-		typedef std::map<label_t<T>, node_sets_t> nodemap_t;
+		typedef tree_node_<T, L>                   tree_node_t;
+		typedef std::unordered_set<tree_node_t*>   node_set_t;
+		typedef std::vector<node_set_t>            node_sets_t;
+		typedef std::map<L, node_sets_t>  nodemap_t;
 
-		typedef typename tree<T,tree_node_allocator>::pre_order_iterator      iterator;
-		typedef typename tree<T,tree_node_allocator>::pre_order_iterator      pre_order_iterator;
-		typedef typename tree<T,tree_node_allocator>::post_order_iterator     post_order_iterator;
+		typedef typename tree<T,L,tree_node_allocator>::pre_order_iterator      iterator;
+		typedef typename tree<T,L,tree_node_allocator>::pre_order_iterator      pre_order_iterator;
+		typedef typename tree<T,L,tree_node_allocator>::post_order_iterator     post_order_iterator;
 		typedef typename std::deque<tree_node_t*>::iterator		              queued_iterator;
 
-		Nodemap(tree<T,tree_node_allocator>* tr_ptr, SubtreeLabeller<T>* stl = nullptr) : tr_ptr_(tr_ptr), subtree_labeller_(stl) {build();}
+		Nodemap(tree<T,L,tree_node_allocator>* tr_ptr, SubtreeLabeller<T,L>* stl = nullptr) : tr_ptr_(tr_ptr), subtree_labeller_(stl) {build();}
 
 		// Destructor to safely handle static destruction order
 		~Nodemap() {
@@ -3829,11 +3807,11 @@ class Nodemap {
 		}
 
 		// Custom copy constructor
-		Nodemap(const Nodemap& other, tree<T,tree_node_allocator>* tr_ptr)
+		Nodemap(const Nodemap& other, tree<T,L,tree_node_allocator>* tr_ptr)
 			: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_), map_(other.map_) {}
 
 		// Custom move constructor
-		Nodemap(Nodemap&& other, tree<T,tree_node_allocator>* tr_ptr)
+		Nodemap(Nodemap&& other, tree<T,L,tree_node_allocator>* tr_ptr)
 			: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_), map_(std::move(other.map_)) {}
 
 		// Delete default copy and move operations for safety
@@ -3851,7 +3829,7 @@ class Nodemap {
 
 		void cleanup();
 
-		void set_tree(tree<T,tree_node_allocator>* tr_ptr);
+		void set_tree(tree<T,L,tree_node_allocator>* tr_ptr);
 
 		/// Check if a node is present in the node map
 		bool check_node(tree_node_t*) const;
@@ -3862,9 +3840,9 @@ class Nodemap {
 		nodemap_t   map_;
 
 		// Pointer to the tree
-		tree<T,tree_node_allocator>* tr_ptr_;
+		tree<T,L,tree_node_allocator>* tr_ptr_;
 
-		SubtreeLabeller<T>* subtree_labeller_;
+		SubtreeLabeller<T,L>* subtree_labeller_;
 
 		node_set_t map_nodes_to_parents_(const node_set_t&);
 		int used_depth_(node_sets_t&) const;
@@ -3873,29 +3851,29 @@ class Nodemap {
     };
 
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::map_on(SubtreeLabeller<T>* stl)
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::map_on(SubtreeLabeller<T,L>* stl)
     {
     // The Nodemap is owned uniquely by this pointer.
-    this->nodemap = std::make_unique<Nodemap<T, tree_node_allocator>>(this, stl);
+    this->nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(this, stl);
     }
 
-template <class T, class tree_node_allocator>
-void tree<T, tree_node_allocator>::map_off()
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::map_off()
     {
     // Turn off the map and free the memory
     this->nodemap.reset();
     }
 
-template <class T, class tree_node_allocator>
-bool tree<T, tree_node_allocator>::is_mapped() const
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::is_mapped() const
     {
     return this->nodemap != nullptr;
     }
 
 // Builds (or rebuilds) a node map
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::build()
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::build()
     {
     // Clear the node map, so that we can use `build` to rebuild
     map_.clear();
@@ -3906,8 +3884,8 @@ void Nodemap<T, tree_node_allocator>::build()
 
 
 // Add a node to the nodemap
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::map_node(tree_node_t* node, size_t node_depth, bool relabel) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::map_node(tree_node_t* node, size_t node_depth, bool relabel) {
 	if (relabel && !node->is_labelled()) {
 		if (subtree_labeller_) {
 			subtree_labeller_->label(node);
@@ -3923,8 +3901,8 @@ void Nodemap<T, tree_node_allocator>::map_node(tree_node_t* node, size_t node_de
 }
 
 // Add a subtree to the nodemap
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::map_subtree(post_order_iterator it, bool relabel) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::map_subtree(post_order_iterator it, bool relabel) {
 	auto start_node = it.node;
     // push post_order iterator all the way to the first leaf node
     it.descend_all();
@@ -3939,17 +3917,17 @@ void Nodemap<T, tree_node_allocator>::map_subtree(post_order_iterator it, bool r
 
 
 // Relabel and remap all ancestors of a node
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 	while (node != nullptr) {
 		size_t node_depth = tr_ptr_->depth(node);
-		label_t<T> old_label = node->label();
-		label_t<T> new_label = subtree_labeller_ ? subtree_labeller_->label(node) : old_label;
+		const L& old_label = node->label();
+		const L& new_label = subtree_labeller_ ? subtree_labeller_->label(node) : old_label;
 		if (old_label != new_label) {
-			if (old_label != label_t<T>{0}) {
+			if (old_label != L{0}) {
 				map_[old_label][node_depth].erase(node);
 			}
-			if (new_label != label_t<T>{0}) {
+			if (new_label != L{0}) {
 				node_sets_t &node_sets = map_[new_label];
 				if (node_sets.size() < node_depth+1) {
 		            node_sets.resize(node_depth+1);
@@ -3963,8 +3941,8 @@ void Nodemap<T, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 
 
 // Remove a node from the nodemap
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::unmap_node(tree_node_t* node, size_t node_depth) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::unmap_node(tree_node_t* node, size_t node_depth) {
     if ( node->is_labelled() ) {
         node_sets_t &node_sets = map_[node->label()];
         if (node_depth < node_sets.size()) {
@@ -3978,8 +3956,8 @@ void Nodemap<T, tree_node_allocator>::unmap_node(tree_node_t* node, size_t node_
 }
 
 // Remove a subtree from the nodemap
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::unmap_subtree(post_order_iterator it) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::unmap_subtree(post_order_iterator it) {
 	auto start_node = it.node;
     // Remove subtree root from node map
 	unmap_node(it.node, tr_ptr_->depth(it));
@@ -3993,8 +3971,8 @@ void Nodemap<T, tree_node_allocator>::unmap_subtree(post_order_iterator it) {
 }
 
 // Check if a node is present in the map
-template <class T, class tree_node_allocator>
-bool Nodemap<T, tree_node_allocator>::check_node(tree_node_t* node) const {
+template <class T, class L, class tree_node_allocator>
+bool Nodemap<T, L, tree_node_allocator>::check_node(tree_node_t* node) const {
     if (!node->is_labelled()) {
         return false;  // Unlabelled nodes aren't in the map
     }
@@ -4016,8 +3994,8 @@ bool Nodemap<T, tree_node_allocator>::check_node(tree_node_t* node) const {
 }
 
 // Return size of the nodemap
-template <class T, class tree_node_allocator>
-size_t Nodemap<T, tree_node_allocator>::size() {
+template <class T, class L, class tree_node_allocator>
+size_t Nodemap<T, L, tree_node_allocator>::size() {
 	size_t count = 0;
     for (const auto& [label, node_sets] : map_) {
         for (const auto& node_set : node_sets) {
@@ -4028,8 +4006,8 @@ size_t Nodemap<T, tree_node_allocator>::size() {
 }
 
 // Clean up a nodemap by removing entries that are no longer needed
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::cleanup() {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::cleanup() {
     for (auto it = map_.begin(); it != map_.end();) {
         // Removing unused depths at the end of each node_sets
         shrink_(it->second);
@@ -4043,14 +4021,14 @@ void Nodemap<T, tree_node_allocator>::cleanup() {
 }
 
 // Clean up a nodemap by removing entries that are no longer needed
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::set_tree(tree<T,tree_node_allocator>* tr_ptr) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::set_tree(tree<T,L,tree_node_allocator>* tr_ptr) {
 	tr_ptr_ = tr_ptr;
 }
 
 
-template <class T, class tree_node_allocator>
-int Nodemap<T, tree_node_allocator>::used_depth_(node_sets_t& node_sets) const {
+template <class T, class L, class tree_node_allocator>
+int Nodemap<T, L, tree_node_allocator>::used_depth_(node_sets_t& node_sets) const {
     for (int i=node_sets.size()-1; i>=0; i--) {
         if (node_sets[i].size() > 0) {
             return i+1;
@@ -4059,14 +4037,14 @@ int Nodemap<T, tree_node_allocator>::used_depth_(node_sets_t& node_sets) const {
     return 0;
 }
 
-template <class T, class tree_node_allocator>
-void Nodemap<T, tree_node_allocator>::shrink_(node_sets_t& node_sets) {
+template <class T, class L, class tree_node_allocator>
+void Nodemap<T, L, tree_node_allocator>::shrink_(node_sets_t& node_sets) {
     node_sets.resize(used_depth_(node_sets));
 }
 
 
-template <class T, class tree_node_allocator>
-typename Nodemap<T, tree_node_allocator>::node_set_t Nodemap<T, tree_node_allocator>::map_nodes_to_parents_(const node_set_t& child_nodes) {
+template <class T, class L, class tree_node_allocator>
+typename Nodemap<T, L, tree_node_allocator>::node_set_t Nodemap<T, L, tree_node_allocator>::map_nodes_to_parents_(const node_set_t& child_nodes) {
         node_set_t parent_nodes;
         std::transform(child_nodes.begin(), child_nodes.end(),
                         std::inserter(parent_nodes, parent_nodes.end()),
