@@ -555,6 +555,7 @@ class tree {
 		tree_node_allocator alloc_;
 		void head_initialise_();
 		void copy_(const tree<T, L, tree_node_allocator>& other);
+		void move_(tree<T, L, tree_node_allocator>&& other);
 
 		/// Comparator class for two nodes of a tree (used for sorting and searching).
 		template<class StrictWeakOrdering>
@@ -648,17 +649,7 @@ tree<T, L, tree_node_allocator>::tree(tree<T, L, tree_node_allocator>&& x)
 	: alloc_(std::move(x.alloc_))
 	{
 	head_initialise_();
-	if(x.head->next_sibling!=x.feet) { // move tree if non-empty only
-		head->next_sibling=x.head->next_sibling;
-		feet->prev_sibling=x.feet->prev_sibling;
-		x.head->next_sibling->prev_sibling=head;
-		x.feet->prev_sibling->next_sibling=feet;
-		x.head->next_sibling=x.feet;
-		x.feet->prev_sibling=x.head;
-		if (x.nodemap) {
-			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*x.nodemap), this);
-			}
-		}
+	move_(std::move(x));
 	}
 
 template <class T, class L, class tree_node_allocator>
@@ -666,17 +657,7 @@ tree<T, L, tree_node_allocator>::tree(tree<T, L, tree_node_allocator>&& x, const
 	: alloc_(alloc)
 	{
 	head_initialise_();
-	if(x.head->next_sibling!=x.feet) { // move tree if non-empty only
-		head->next_sibling=x.head->next_sibling;
-		feet->prev_sibling=x.feet->prev_sibling;
-		x.head->next_sibling->prev_sibling=head;
-		x.feet->prev_sibling->next_sibling=feet;
-		x.head->next_sibling=x.feet;
-		x.feet->prev_sibling=x.head;
-		if (x.nodemap) {
-			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*x.nodemap), this);
-			}
-		}
+	move_(std::move(x));
 	}
 
 template <class T, class L, class tree_node_allocator>
@@ -765,19 +746,7 @@ tree<T,L,tree_node_allocator>& tree<T, L, tree_node_allocator>::operator=(tree<T
 			return *this;
 			}
 
-		head->next_sibling=other.head->next_sibling;
-		feet->prev_sibling=other.feet->prev_sibling;
-		other.head->next_sibling->prev_sibling=head;
-		other.feet->prev_sibling->next_sibling=feet;
-		other.head->next_sibling=other.feet;
-		other.feet->prev_sibling=other.head;
-		if (other.nodemap) {
-			// custom Nodemap move constructor enforces that the tree pointer in nodemap gets updated
-			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*other.nodemap), this);
-		}
-		else {
-			nodemap.reset();
-		}
+		move_(std::move(other));
 		}
 	return *this;
 	}
@@ -822,6 +791,25 @@ void tree<T, L, tree_node_allocator>::copy_(const tree<T, L, tree_node_allocator
 		}
 	else {
 		nodemap.reset();
+		}
+	}
+
+template <class T, class L, class tree_node_allocator>
+void tree<T, L, tree_node_allocator>::move_(tree<T, L, tree_node_allocator>&& other)
+	{
+	if(other.head->next_sibling!=other.feet) { // move tree if non-empty only
+		head->next_sibling=other.head->next_sibling;
+		feet->prev_sibling=other.feet->prev_sibling;
+		other.head->next_sibling->prev_sibling=head;
+		other.feet->prev_sibling->next_sibling=feet;
+		other.head->next_sibling=other.feet;
+		other.feet->prev_sibling=other.head;
+		if (other.nodemap) {
+			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*other.nodemap), this);
+			}
+		else {
+			nodemap.reset();
+			}
 		}
 	}
 
