@@ -72,11 +72,6 @@ class tree_node_ { // size: 5*4=20 bytes (on 32 bit arch), can be reduced by 8.
 			label_ = new_label_;
 			}
 
-		bool is_labelled() {
-			// For now, everything will be considered labelled.
-			return true;
-			}
-
 	private:
 		L label_;
 	};
@@ -662,7 +657,7 @@ tree<T, L, tree_node_allocator>::tree(tree<T, L, tree_node_allocator>&& x)
 		x.feet->prev_sibling=x.head;
 		if (x.nodemap) {
 			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*x.nodemap), this);
-		}
+			}
 		}
 	}
 
@@ -680,7 +675,7 @@ tree<T, L, tree_node_allocator>::tree(tree<T, L, tree_node_allocator>&& x, const
 		x.feet->prev_sibling=x.head;
 		if (x.nodemap) {
 			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*x.nodemap), this);
-		}
+			}
 		}
 	}
 
@@ -714,24 +709,24 @@ tree<T, L, tree_node_allocator>::~tree()
 
 template <class T, class L, class tree_node_allocator>
 void tree<T, L, tree_node_allocator>::head_initialise_()
-   {
-   head = std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
-   feet = std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
+	{
+	head = std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
+	feet = std::allocator_traits<decltype(alloc_)>::allocate(alloc_, 1, 0);
 	std::allocator_traits<decltype(alloc_)>::construct(alloc_, head, tree_node_<T, L>());
 	std::allocator_traits<decltype(alloc_)>::construct(alloc_, feet, tree_node_<T, L>());
 
-   head->parent=0;
-   head->first_child=0;
-   head->last_child=0;
-   head->prev_sibling=0; //head;
-   head->next_sibling=feet; //head;
+	head->parent=0;
+	head->first_child=0;
+	head->last_child=0;
+	head->prev_sibling=0; //head;
+	head->next_sibling=feet; //head;
 
 	feet->parent=0;
 	feet->first_child=0;
 	feet->last_child=0;
 	feet->prev_sibling=head;
 	feet->next_sibling=0;
-   }
+	}
 
 template <class T, class L, class tree_node_allocator>
 tree<T,L,tree_node_allocator>& tree<T, L, tree_node_allocator>::operator=(const tree<T, L, tree_node_allocator>& other)
@@ -777,6 +772,7 @@ tree<T,L,tree_node_allocator>& tree<T, L, tree_node_allocator>::operator=(tree<T
 		other.head->next_sibling=other.feet;
 		other.feet->prev_sibling=other.head;
 		if (other.nodemap) {
+			// custom Nodemap move constructor enforces that the tree pointer in nodemap gets updated
 			nodemap = std::make_unique<Nodemap<T, L, tree_node_allocator>>(std::move(*other.nodemap), this);
 		}
 		else {
@@ -857,7 +853,7 @@ void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it)
 		}
 	it.node->first_child=0;
 	it.node->last_child=0;
-	// Remap ancestors since parent's label may depend on children - added by Claude
+	// Remap ancestors since parent's label may depend on children
 	if (is_mapped()) nodemap->remap_ancestors(it.node);
 //	std::cout << "exit" << std::endl;
 	}
@@ -881,7 +877,7 @@ void tree<T, L, tree_node_allocator>::erase_right_siblings(const iterator_base& 
 	it.node->next_sibling=0;
 	if(it.node->parent!=0) {
 		it.node->parent->last_child=it.node;
-		// Remap ancestors since parent's label may depend on children - added by Claude
+		// Remap ancestors since parent's label may depend on children
 		if (is_mapped()) nodemap->remap_ancestors(it.node->parent);
 	}
 	}
@@ -2854,7 +2850,7 @@ void tree<T, L, tree_node_allocator>::debug_verify_consistency() const
 				assert(it.node->next_sibling->prev_sibling==it.node);
 			}
 		// Verify node present in treemap (if it should be)
-		if (is_mapped() && it.node->is_labelled()) {
+		if (is_mapped()) {
 			assert(nodemap->check_node(it.node));
 			labelled_count++;
 			}
@@ -3808,9 +3804,11 @@ class Nodemap {
 
 		// Custom copy constructor
 		Nodemap(const Nodemap& other, tree<T,L,tree_node_allocator>* tr_ptr)
-			: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_), map_(other.map_) {}
-
-		// Custom move constructor
+		: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_) {
+			// Don't copy the map_ - it contains pointers to the other tree's nodes
+			// Instead, rebuild it with the new tree's nodes
+			build();
+		}
 		Nodemap(Nodemap&& other, tree<T,L,tree_node_allocator>* tr_ptr)
 			: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_), map_(std::move(other.map_)) {}
 
@@ -3886,18 +3884,13 @@ void Nodemap<T, L, tree_node_allocator>::build()
 // Add a node to the nodemap
 template <class T, class L, class tree_node_allocator>
 void Nodemap<T, L, tree_node_allocator>::map_node(tree_node_t* node, size_t node_depth, bool relabel) {
-	if (relabel && !node->is_labelled()) {
-		if (subtree_labeller_) {
-			subtree_labeller_->label(node);
+	assert(subtree_labeller_);
+	if (relabel) node->set_label(subtree_labeller_->label(node));
+	node_sets_t &node_sets = map_[node->label()];
+	if (node_sets.size() < node_depth+1) {
+		node_sets.resize(node_depth+1);
 		}
-	}
-    if ( node->is_labelled() ) {
-        node_sets_t &node_sets = map_[node->label()];
-        if (node_sets.size() < node_depth+1) {
-            node_sets.resize(node_depth+1);
-        }
-        node_sets[node_depth].insert(node);
-    }
+	node_sets[node_depth].insert(node);
 }
 
 // Add a subtree to the nodemap
@@ -3934,6 +3927,7 @@ void Nodemap<T, L, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 		        }
 				map_[new_label][node_depth].insert(node);
 			}
+			node->set_label(new_label);
 		} 		// TODO: We might be able to break early under certain conditions...
 		node = node->parent;
 	}
@@ -3943,16 +3937,14 @@ void Nodemap<T, L, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 // Remove a node from the nodemap
 template <class T, class L, class tree_node_allocator>
 void Nodemap<T, L, tree_node_allocator>::unmap_node(tree_node_t* node, size_t node_depth) {
-    if ( node->is_labelled() ) {
-        node_sets_t &node_sets = map_[node->label()];
-        if (node_depth < node_sets.size()) {
-            if (node_sets[node_depth].erase(node) == 0) {
-				throw std::runtime_error("Nodemap::unmap_node -- Node not found.");
-			}
-        } else {
+	node_sets_t &node_sets = map_[node->label()];
+	if (node_depth < node_sets.size()) {
+		if (node_sets[node_depth].erase(node) == 0) {
 			throw std::runtime_error("Nodemap::unmap_node -- Node not found.");
 		}
-    }
+	} else {
+		throw std::runtime_error("Nodemap::unmap_node -- Node not found.");
+	}
 }
 
 // Remove a subtree from the nodemap
@@ -3973,10 +3965,6 @@ void Nodemap<T, L, tree_node_allocator>::unmap_subtree(post_order_iterator it) {
 // Check if a node is present in the map
 template <class T, class L, class tree_node_allocator>
 bool Nodemap<T, L, tree_node_allocator>::check_node(tree_node_t* node) const {
-    if (!node->is_labelled()) {
-        return false;  // Unlabelled nodes aren't in the map
-    }
-    
     auto it = map_.find(node->label());
     if (it == map_.end()) {
         return false;  // Label not found in map
