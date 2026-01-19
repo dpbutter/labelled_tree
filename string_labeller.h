@@ -7,30 +7,25 @@
  * SubtreeLabeller implementation for StringData.
  * Uses the string value itself as the label.
  */
-class StringLabeller : public SubtreeLabeller<StringData> {
+class StringLabeller : public SubtreeLabeller<std::string, std::string> {
 public:
     /**
-     * Get the label for a node.
-     * Returns the string value as the label.
+     * Return the label for a std::string node
      */
-    std::string get_label(tree_node_<StringData>* n) const override {
-        if (n && n->data.is_labelled()) {
-            return n->data.label();
+    std::string label(tree_node_<std::string, std::string>* n) override {
+        assert(n);
+        std::string lbl = n->data;
+        auto child = n->first_child;
+        if (child) {
+            lbl += "_{ ";
+            while (child) {
+                lbl += label(child) + " ";
+                child = child->next_sibling;
+            }
+            lbl += "}";
+            }
+        return lbl;
         }
-        return "";
-    }
-
-    /**
-     * Label a node by setting its labelled flag and returning its value.
-     * This marks the node as labelled and returns the string value.
-     */
-    std::string label(tree_node_<StringData>* n) override {
-        if (n) {
-            n->data.set_labelled(true);
-            return n->data.value();
-        }
-        return "";
-    }
 };
 
 #endif // STRING_LABELLER_H

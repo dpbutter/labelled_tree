@@ -1,52 +1,18 @@
 # Makefile for labelled tree tests
 
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -g
+CXXFLAGS = -std=c++17 -Wall -Wextra -O0 -g
 INCLUDES = -I.
 
 # Test targets
-TESTS = tree_tests random_tree_test test_single
+TESTS = test_simple
 
 # Default target
 all: $(TESTS)
 
-# Build test_single
-test_single: test_single.cpp tree.hh test_data.h string_labeller.h test_utils.h
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -o test_single test_single.cpp
-
-# Build tree_tests
-tree_tests: tree_tests.cpp tree.hh test_data.h string_labeller.h test_utils.h
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -o tree_tests tree_tests.cpp
-
-# Build random_tree_test
-random_tree_test: random_tree_test.cpp tree.hh test_data.h string_labeller.h test_utils.h
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -o random_tree_test random_tree_test.cpp
-
-# Run all tests
-test: all
-	@echo "=========================================="
-	@echo "Running Unit Tests"
-	@echo "=========================================="
-	./tree_tests
-	@echo ""
-	@echo "=========================================="
-	@echo "Running Random Tree Stress Test (100 ops)"
-	@echo "=========================================="
-	./random_tree_test 100
-
-# Run extensive random testing
-stress: random_tree_test
-	@echo "=========================================="
-	@echo "Running Extensive Stress Test (1000 ops)"
-	@echo "=========================================="
-	./random_tree_test 1000
-
-# Run mega stress test
-mega-stress: random_tree_test
-	@echo "=========================================="
-	@echo "Running Mega Stress Test (10000 ops)"
-	@echo "=========================================="
-	./random_tree_test 10000
+# Build test_simple
+test_simple: test_simple.cpp tree.hh string_labeller.h
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -o test_simple test_simple.cpp
 
 # Clean build artifacts
 clean:

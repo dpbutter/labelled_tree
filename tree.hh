@@ -376,7 +376,7 @@ class tree {
 		/// Erase element at position pointed to by iterator, return incremented iterator.
 		template<typename iter> iter erase(iter);
 		/// Erase all children of the node pointed to by iterator.
-		void     erase_children(const iterator_base&);
+		void     erase_children(const iterator_base&, bool recursive_call = false);
 		/// Erase all siblings to the right of the iterator.
 		void     erase_right_siblings(const iterator_base&);
 		/// Erase all siblings to the left of the iterator.
@@ -822,7 +822,7 @@ void tree<T, L, tree_node_allocator>::clear()
 	}
 
 template<class T, class L, class tree_node_allocator>
-void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it)
+void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it, bool recursive_call)
 	{
 //	std::cout << "erase_children " << it.node << std::endl;
 	if(it.node==0) return;
@@ -830,19 +830,24 @@ void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it)
 	tree_node *cur=it.node->first_child;
 	tree_node *prev=0;
 	size_t child_depth = depth(it)+1;
-
+	
 	while(cur!=0) {
 		prev=cur;
 		cur=cur->next_sibling;
-		erase_children(pre_order_iterator(prev));
+		erase_children(pre_order_iterator(prev), true);
 		if (is_mapped()) nodemap->unmap_node(prev, child_depth);
 		std::allocator_traits<decltype(alloc_)>::destroy(alloc_, prev);
 		std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, prev, 1);
+		// Note: The tree is left in an invalid state here, since it.node->first_child
+		// points to an invalid node. This is fine, so long as erase_children
+		// doesn't attempt to remap ancestors.
 		}
 	it.node->first_child=0;
 	it.node->last_child=0;
-	// Remap ancestors since parent's label may depend on children
-	if (is_mapped()) nodemap->remap_ancestors(it.node);
+
+	// Remap ancestors since parent's label may depend on children.
+	// If this is a recursive call, don't remap ancestors.
+	if (!recursive_call && is_mapped()) nodemap->remap_ancestors(it.node);
 //	std::cout << "exit" << std::endl;
 	}
 
@@ -3798,7 +3803,7 @@ class Nodemap {
 			build();
 		}
 		Nodemap(Nodemap&& other, tree<T,L,tree_node_allocator>* tr_ptr)
-			: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_), map_(std::move(other.map_)) {}
+			: map_(std::move(other.map_)), tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_) {}
 
 		// Delete default copy and move operations for safety
 		Nodemap(const Nodemap&) = delete;
@@ -3897,7 +3902,7 @@ void Nodemap<T, L, tree_node_allocator>::map_subtree(post_order_iterator it, boo
 }
 
 
-// Relabel and remap all ancestors of a node
+// Relabel and remap node and all ancestors
 template <class T, class L, class tree_node_allocator>
 void Nodemap<T, L, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 	while (node != nullptr) {
@@ -3920,6 +3925,8 @@ void Nodemap<T, L, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 		node = node->parent;
 	}
 }
+
+
 
 
 // Remove a node from the nodemap
