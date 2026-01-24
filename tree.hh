@@ -397,7 +397,6 @@ class tree {
 		template<typename iter> iter append_children(iter position, sibling_iterator from, sibling_iterator to);
 		template<typename iter> iter prepend_children(iter position, sibling_iterator from, sibling_iterator to);
 
-		/* This batch works. */
 		/// Short-hand to insert topmost node in otherwise empty tree.
 		pre_order_iterator set_head(const T& x);
 		pre_order_iterator set_head(T&& x);
@@ -426,6 +425,9 @@ class tree {
 
 		/// Move all children of node at 'position' to be siblings, returns position.
 		template<typename iter> iter flatten(iter position);
+
+		/* MOVING OPERATIONS ??? */
+
 		/// Move nodes in range to be children of 'position'.
 		template<typename iter> iter reparent(iter position, sibling_iterator begin, sibling_iterator end);
 		/// Move all child nodes of 'from' to be children of 'position'.
@@ -436,6 +438,7 @@ class tree {
 		/// Replace the range of sibling nodes (plus subtrees), making these children of the new node.
 		template<typename iter> iter wrap(iter from, iter to, const T& x);
 
+		/* The below four MOVE the given nodes */
 		/// Move 'source' node (plus its children) to become the next sibling of 'target'.
 		template<typename iter> iter move_after(iter target, iter source);
 		/// Move 'source' node (plus its children) to become the previous sibling of 'target'.
@@ -444,6 +447,7 @@ class tree {
 		/// Move 'source' node (plus its children) to become the node at 'target' (erasing the node at 'target').
 		template<typename iter> iter move_ontop(iter target, iter source);
 
+		/* The below four MOVE, but *should* be do-able. */
 		/// Extract the subtree starting at the indicated node, removing it from the original tree.
 		tree                         move_out(iterator);
 		/// Inverse of take_out: inserts the given tree as previous sibling of indicated node by a
@@ -509,6 +513,11 @@ class tree {
 		static unsigned int number_of_children(const iterator_base&);
 		/// Count the number of siblings (left and right) of node at iterator. Total nodes at this level is +1.
 		unsigned int number_of_siblings(const iterator_base&) const;
+		
+		/// Determine whether node at position is contained in this tree.
+		bool     contains(const iterator_base& position) const;
+		/// Determines whether nodes at position p1 and p2 are in the same tree.
+		static bool in_same_tree(const iterator_base& it1, const iterator_base& it2);
 		/// Determine whether node at position is in the subtrees with indicated top node.
 		bool     is_in_subtree(const iterator_base& position, const iterator_base& top) const;
 		/// Determine whether node at position is in the subtrees with root in the range.
@@ -543,6 +552,7 @@ class tree {
 					}
 		};
 		tree_node *head, *feet;    // head/feet are always dummy; if an iterator points to them it is invalid
+
 
 
 		/// Extensions for mapped trees
@@ -1225,9 +1235,10 @@ iter tree<T, L, tree_node_allocator>::append_child(iter position)
 	position.node->last_child=tmp;
 	tmp->next_sibling=0;
 
-	// Don't need to map it because it's empty.
-	// (Empty nodes are NOT mapped.)
-	// if (is_mapped()) nodemap->map_node(tmp, depth(position)+1);
+	if (is_mapped()) {
+		nodemap->map_node(tmp, depth(position)+1);
+		nodemap->remap_ancestors(position.node);
+	}
 	return tmp;
  	}
 
@@ -1252,11 +1263,13 @@ iter tree<T, L, tree_node_allocator>::prepend_child(iter position)
 		position.node->last_child=tmp;
 		}
 	tmp->next_sibling=position.node->first_child;
-	position.node->prev_child=tmp;
+	position.node->first_child=tmp;
 	tmp->prev_sibling=0;
 
-	// Don't need to map it because it's empty.
-	// if (is_mapped()) nodemap->map_node(tmp, depth(position)+1);
+	if (is_mapped()) {
+		nodemap->map_node(tmp, depth(position)+1);
+		nodemap->remap_ancestors(position.node);
+	}
 	return tmp;
  	}
 
@@ -1562,7 +1575,8 @@ typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_
 		tmp->prev_sibling->next_sibling=tmp;
 
 	if (is_mapped()) {
-		nodemap->map_node(tmp, depth(position));
+		// position might be have null node, so use tmp for depth
+		nodemap->map_node(tmp, depth(tmp));
 		nodemap->remap_ancestors(tmp->parent);
 	}
 	return tmp;
@@ -1598,7 +1612,8 @@ typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_
 		tmp->prev_sibling->next_sibling=tmp;
 
 	if (is_mapped()) {
-		nodemap->map_node(tmp, depth(position));
+		// position might be have null node, so use tmp for depth
+		nodemap->map_node(tmp, depth(tmp));
 		nodemap->remap_ancestors(tmp->parent);
 	}
 	return tmp;
@@ -1705,7 +1720,7 @@ iter tree<T, L, tree_node_allocator>::replace(iter position, const T& x)
 	position.node->data=x;
 	if (is_mapped()) {
 		nodemap->map_node(position.node, depth(position));
-		nodemap->remap_ancestors(position.node->parent);
+		nodemap->remap_ancestors(position.node);
 	}
 //	alloc_.destroy(position.node);
 //	alloc_.construct(position.node, x);
@@ -1751,6 +1766,7 @@ iter tree<T, L, tree_node_allocator>::replace(iter position, const iterator_base
 	std::allocator_traits<decltype(alloc_)>::destroy(alloc_, current_to);
 	std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, current_to, 1);
 	current_to=tmp;
+	if (is_mapped()) nodemap->map_subtree(current_to);
 
 	// only at this stage can we fix 'last'
 	tree_node *last=from.node->next_sibling;
@@ -1858,20 +1874,19 @@ iter tree<T, L, tree_node_allocator>::flatten(iter position)
 	position.node->next_sibling->prev_sibling=position.node;
 	position.node->first_child=0;
 	position.node->last_child=0;
-	if (is_mapped()) nodemap->remap_ancestors(position.node->parent);
+	if (is_mapped()) nodemap->remap_ancestors(position.node);
 	return position;
 	}
 
 
-/******************** DONE TO HERE *******************************/
 template <class T, class L, class tree_node_allocator>
 template <typename iter>
 iter tree<T, L, tree_node_allocator>::reparent(iter position, sibling_iterator begin, sibling_iterator end)
 	{
 	tree_node *first=begin.node;
 	tree_node *last=first;
-
 	assert(first!=position.node);
+
 
 	if(begin==end) return begin;
 	// determine last node
@@ -1904,7 +1919,8 @@ iter tree<T, L, tree_node_allocator>::reparent(iter position, sibling_iterator b
 	last->next_sibling=0;
 
 	tree_node *pos=first;
-   for(;;) {
+	tree_node *old_parent = first->parent;
+	for(;;) {
 		// FIXME: Below will throw exception if pos from a different tree.
 		// If we need to unmap in old tree, the old tree needs to be passed to this function.
 		if (is_mapped()) nodemap->unmap_subtree(pos);
@@ -1913,7 +1929,8 @@ iter tree<T, L, tree_node_allocator>::reparent(iter position, sibling_iterator b
 		if(pos==last) break;
 		pos=pos->next_sibling;
 		}
-
+	if (is_mapped()) nodemap->remap_ancestors(position.node);
+	if (is_mapped()) nodemap->remap_ancestors(old_parent);
 	return first;
 	}
 
@@ -1944,67 +1961,75 @@ template <typename iter> iter tree<T, L, tree_node_allocator>::wrap(iter from, i
 	return ret;
 	}
 
+/******************** DONE TO HERE *******************************/
 template <class T, class L, class tree_node_allocator>
 template <typename iter> iter tree<T, L, tree_node_allocator>::move_after(iter target, iter source)
-   {
-   tree_node *dst=target.node;
-   tree_node *src=source.node;
-   assert(dst);
-   assert(src);
+	{
+	tree_node *dst=target.node;
+	tree_node *src=source.node;
+	assert(dst);
+	assert(src);
 
-   if(dst==src) return source;
+	if(dst==src) return source;
 	if(dst->next_sibling)
 		if(dst->next_sibling==src) // already in the right spot
 			return source;
 
-   // take src out of the tree
-   if (is_mapped()) nodemap->unmap_subtree(src);
-   if(src->prev_sibling!=0) src->prev_sibling->next_sibling=src->next_sibling;
-   else                     src->parent->first_child=src->next_sibling;
-   if(src->next_sibling!=0) src->next_sibling->prev_sibling=src->prev_sibling;
-   else                     src->parent->last_child=src->prev_sibling;
+	if(src->prev_sibling!=0) src->prev_sibling->next_sibling=src->next_sibling;
+	else                     src->parent->first_child=src->next_sibling;
+	if(src->next_sibling!=0) src->next_sibling->prev_sibling=src->prev_sibling;
+	else                     src->parent->last_child=src->prev_sibling;
+	// take src out of the tree
+	if (is_mapped()) {
+		nodemap->unmap_subtree(src);
+		nodemap->remap_ancestors(src->parent);
+	}
 
-   // connect it to the new point
-   if(dst->next_sibling!=0) dst->next_sibling->prev_sibling=src;
-   else                     dst->parent->last_child=src;
-   src->next_sibling=dst->next_sibling;
-   dst->next_sibling=src;
-   src->prev_sibling=dst;
-   src->parent=dst->parent;
-   if (is_mapped()) nodemap->map_subtree(src);
-   return src;
-   }
+	// connect it to the new point
+	if(dst->next_sibling!=0) dst->next_sibling->prev_sibling=src;
+	else                     dst->parent->last_child=src;
+	src->next_sibling=dst->next_sibling;
+	dst->next_sibling=src;
+	src->prev_sibling=dst;
+	src->parent=dst->parent;
+	if (is_mapped()) {
+		nodemap->map_subtree(src);
+		nodemap->remap_ancestors(src->parent);
+	}
+	return src;
+	}
 
 template <class T, class L, class tree_node_allocator>
 template <typename iter> iter tree<T, L, tree_node_allocator>::move_before(iter target, iter source)
-   {
-   tree_node *dst=target.node;
-   tree_node *src=source.node;
-   assert(dst);
-   assert(src);
+	{
+	tree_node *dst=target.node;
+	tree_node *src=source.node;
+	assert(dst);
+	assert(src);
 
-   if(dst==src) return source;
+	if(dst==src) return source;
 	if(dst->prev_sibling)
 		if(dst->prev_sibling==src) // already in the right spot
 			return source;
 
-   // take src out of the tree
-   if (is_mapped()) nodemap->unmap_subtree(src);
-   if(src->prev_sibling!=0) src->prev_sibling->next_sibling=src->next_sibling;
-   else                     src->parent->first_child=src->next_sibling;
-   if(src->next_sibling!=0) src->next_sibling->prev_sibling=src->prev_sibling;
-   else                     src->parent->last_child=src->prev_sibling;
+	// take src out of the tree
+	if (is_mapped()) nodemap->unmap_subtree(src);
+	if(src->prev_sibling!=0) src->prev_sibling->next_sibling=src->next_sibling;
+	else                     src->parent->first_child=src->next_sibling;
+	if(src->next_sibling!=0) src->next_sibling->prev_sibling=src->prev_sibling;
+	else                     src->parent->last_child=src->prev_sibling;
 
-   // connect it to the new point
-   if(dst->prev_sibling!=0) dst->prev_sibling->next_sibling=src;
-   else                     dst->parent->first_child=src;
-   src->prev_sibling=dst->prev_sibling;
-   dst->prev_sibling=src;
-   src->next_sibling=dst;
-   src->parent=dst->parent;
-   if (is_mapped()) nodemap->map_subtree(src);
-   return src;
-   }
+	// connect it to the new point
+	if(dst->prev_sibling!=0) dst->prev_sibling->next_sibling=src;
+	else                     dst->parent->first_child=src;
+	src->prev_sibling=dst->prev_sibling;
+	dst->prev_sibling=src;
+	src->next_sibling=dst;
+	src->parent=dst->parent;
+	if (is_mapped()) nodemap->map_subtree(src);
+	if (is_mapped()) nodemap->remap_ancestors(src->parent);
+	return src;
+	}
 
 // specialisation for sibling_iterators
 template <class T, class L, class tree_node_allocator>
@@ -2046,6 +2071,7 @@ typename tree<T, L, tree_node_allocator>::sibling_iterator tree<T, L, tree_node_
 		}
 	src->next_sibling=dst;
 	if (is_mapped()) nodemap->map_subtree(src);
+	if (is_mapped()) nodemap->remap_ancestors(src->parent);
 	return src;
 	}
 
@@ -2065,17 +2091,24 @@ template <typename iter> iter tree<T, L, tree_node_allocator>::move_ontop(iter t
 //	if(dst==src->prev_sibling) {
 //
 //		}
-
+	
 	// remember connection points
 	tree_node *b_prev_sibling=dst->prev_sibling;
 	tree_node *b_next_sibling=dst->next_sibling;
 	tree_node *b_parent=dst->parent;
 
-	// remove target
-	erase(target);
+	// Border case
+	if (b_prev_sibling == src || b_next_sibling == src) {
+		erase(target);
+		if (is_mapped()) nodemap->remap_ancestors(b_parent);
+		return src;
+	}
 
 	// take src out of the tree
-	if (is_mapped()) nodemap->unmap_subtree(src);
+	if (is_mapped()) {
+		nodemap->unmap_subtree(src);
+		nodemap->remap_ancestors(src->parent);
+	}
 	if(src->prev_sibling!=0) src->prev_sibling->next_sibling=src->next_sibling;
 	else {
 		assert(src->parent!=0);
@@ -2087,6 +2120,8 @@ template <typename iter> iter tree<T, L, tree_node_allocator>::move_ontop(iter t
 		src->parent->last_child=src->prev_sibling;
 		}
 
+	// remove target
+	erase(target);
 	// connect it to the new point
 	if(b_prev_sibling!=0) b_prev_sibling->next_sibling=src;
 	else {
@@ -2101,7 +2136,10 @@ template <typename iter> iter tree<T, L, tree_node_allocator>::move_ontop(iter t
 	src->prev_sibling=b_prev_sibling;
 	src->next_sibling=b_next_sibling;
 	src->parent=b_parent;
-	if (is_mapped()) nodemap->map_subtree(src);
+	if (is_mapped()) {
+		nodemap->map_subtree(src);
+		nodemap->remap_ancestors(b_parent);
+	}
 	return src;
 	}
 
@@ -2110,7 +2148,11 @@ template <class T, class L, class tree_node_allocator>
 tree<T, L, tree_node_allocator> tree<T, L, tree_node_allocator>::move_out(iterator source)
 	{
 	tree ret;
-	if (is_mapped()) nodemap->unmap_subtree(source);
+	tree_node *parent=source.node->parent;
+
+	if (is_mapped()) {
+		nodemap->unmap_subtree(source);
+	}
 	// Move source node into the 'ret' tree.
 	ret.head->next_sibling = source.node;
 	ret.feet->prev_sibling = source.node;
@@ -2141,7 +2183,9 @@ tree<T, L, tree_node_allocator> tree<T, L, tree_node_allocator>::move_out(iterat
 	// Fix source prev/next links.
 	source.node->prev_sibling = ret.head;
 	source.node->next_sibling = ret.feet;
-
+	if (is_mapped()) {
+		nodemap->remap_ancestors(parent);
+	}
 	return ret; // A good compiler will move this, not copy.
 	}
 
@@ -2164,7 +2208,6 @@ template<typename iter> iter tree<T, L, tree_node_allocator>::move_in(iter loc, 
 	// Adjust parent pointers.
 	tree_node *walk=other_first_head;
 	while(true) {
-		if (other.is_mapped()) other.nodemap->unmap_subtree(walk);
 		walk->parent=loc.node->parent;
 		if (is_mapped()) nodemap->map_subtree(walk);
 		if(walk==other_last_head)
@@ -2172,9 +2215,12 @@ template<typename iter> iter tree<T, L, tree_node_allocator>::move_in(iter loc, 
 		walk=walk->next_sibling;
 		}
 
+	if (is_mapped()) nodemap->remap_ancestors(loc.node->parent);
+
 	// Close other tree.
 	other.head->next_sibling=other.feet;
 	other.feet->prev_sibling=other.head;
+	if (other.is_mapped()) other.nodemap->build();
 
 	return other_first_head;
 	}
@@ -2241,9 +2287,12 @@ template<typename iter> iter tree<T, L, tree_node_allocator>::move_in_as_nth_chi
 		walk=walk->next_sibling;
 		}
 
+	if (is_mapped()) nodemap->remap_ancestors(loc.node);
+
 	// Close other tree.
 	other.head->next_sibling=other.feet;
 	other.feet->prev_sibling=other.head;
+	if (other.is_mapped()) other.nodemap->build();
 
 	return other_first_head;
 	}
@@ -2351,6 +2400,10 @@ void tree<T, L, tree_node_allocator>::sort(sibling_iterator from, sibling_iterat
 			++bcs;
 			}
 		}
+
+	// FIXME: This is inefficient, as we end up sorting ancestors.
+	// We need remap to have a recurse flag.
+	if (is_mapped()) nodemap->remap_ancestors(from.node->parent);
 	}
 
 
@@ -2393,6 +2446,8 @@ bool tree<T, L, tree_node_allocator>::subtree_sort(sibling_iterator from,
 
     if (next)  next->prev_sibling  = buf.back().node;
     else if (buf.back().node->parent)   buf.back().node->parent->last_child   = buf.back().node;
+
+	if (is_mapped()) nodemap->remap_ancestors(from.node->parent);
 
 	return true;
 	}
@@ -2668,6 +2723,7 @@ void tree<T, L, tree_node_allocator>::swap(sibling_iterator it)
 		it.node->prev_sibling=nxt;
 		it.node->next_sibling=nxtnxt;
 		}
+	if (is_mapped()) nodemap->remap_ancestors(it.node->parent);
 	}
 
 template <class T, class L, class tree_node_allocator>
@@ -2704,6 +2760,11 @@ void tree<T, L, tree_node_allocator>::swap(iterator one, iterator two)
 		two.node->prev_sibling=pre1;
 		if(pre1) pre1->next_sibling=two.node;
 		else     par1->first_child=two.node;
+
+		if (is_mapped()) {
+			nodemap->remap_ancestors(one.node->parent);
+			nodemap->remap_ancestors(two.node->parent);
+			}
 		}
 	}
 
@@ -2722,8 +2783,46 @@ void tree<T, L, tree_node_allocator>::swap(iterator one, iterator two)
 // 	}
 
 template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::contains(const iterator_base& it) const
+	{
+	tree_node* node = it.node;
+	if (!node) return false;
+	// Go to parent node
+	while (node->parent) {
+		node = node->parent;
+		}
+	// Go to first sibling
+	while (node->prev_sibling) {
+		node = node->prev_sibling;
+		}
+	return node == head;
+  	}
+
+template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::in_same_tree(const iterator_base& it1, const iterator_base& it2)
+	{
+	tree_node* node1 = it1.node;
+	if (!node1) return false;
+	while (node1->parent) {
+		node1 = node1->parent;
+		}
+	while (node1->prev_sibling) {
+		node1 = node1->prev_sibling;
+		}
+	tree_node* node2 = it2.node;
+	if (!node2) return false;
+	while (node2->parent) {
+		node2 = node2->parent;
+		}
+	while (node2->prev_sibling) {
+		node2 = node2->prev_sibling;
+		}
+	return node1 == node2;
+	}
+
+template <class T, class L, class tree_node_allocator>
 bool tree<T, L, tree_node_allocator>::is_in_subtree(const iterator_base& it, const iterator_base& top) const
-   {
+	{
 	sibling_iterator first=top;
 	sibling_iterator last=first;
 	++last;
@@ -3910,23 +4009,18 @@ void Nodemap<T, L, tree_node_allocator>::remap_ancestors(tree_node_t* node) {
 		const L& old_label = node->label();
 		const L& new_label = subtree_labeller_ ? subtree_labeller_->label(node) : old_label;
 		if (old_label != new_label) {
-			if (old_label != L{0}) {
-				map_[old_label][node_depth].erase(node);
-			}
-			if (new_label != L{0}) {
-				node_sets_t &node_sets = map_[new_label];
-				if (node_sets.size() < node_depth+1) {
-		            node_sets.resize(node_depth+1);
-		        }
-				map_[new_label][node_depth].insert(node);
-			}
+			// Note: Empty labels get mapped (used to do something different)
+			map_[old_label][node_depth].erase(node);
 			node->set_label(new_label);
+			node_sets_t &node_sets = map_[new_label];
+			if (node_sets.size() < node_depth+1) {
+				node_sets.resize(node_depth+1);
+			}
+			map_[new_label][node_depth].insert(node);
 		} 		// TODO: We might be able to break early under certain conditions...
 		node = node->parent;
 	}
 }
-
-
 
 
 // Remove a node from the nodemap
@@ -3960,6 +4054,10 @@ void Nodemap<T, L, tree_node_allocator>::unmap_subtree(post_order_iterator it) {
 // Check if a node is present in the map
 template <class T, class L, class tree_node_allocator>
 bool Nodemap<T, L, tree_node_allocator>::check_node(tree_node_t* node) const {
+	// Make sure node matches label
+	if (node->label() != this->subtree_labeller_->label(node)) {
+		return false;
+	}
     auto it = map_.find(node->label());
     if (it == map_.end()) {
         return false;  // Label not found in map

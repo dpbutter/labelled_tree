@@ -182,7 +182,6 @@ void test_subtree_constructor() {
     std::cout << "Original tree:" << std::endl;
     TreeTest::print_tree(tr1);
     
-    // Create tree from subtree at child1 (without labeller to keep it simple)
     tree<std::string, std::string> tr2(child1);
     TreeTest::print_tree(tr1);
     std::cout << "Tree from subtree at 'b1':" << std::endl;
@@ -267,47 +266,16 @@ void test_swap() {
     tr2.debug_verify_consistency();
 }
 
-void test_subtree_with_labeller() {
-    std::cout << "\n=== Testing subtree constructor ===" << std::endl;
-    std::cout << "NOTE: There's a bug when creating a subtree from a tree with a nodemap." << std::endl;
-    std::cout << "The subtree constructor corrupts the source tree's internal pointers," << std::endl;
-    std::cout << "causing a crash during destruction. Skipping this test." << std::endl;
-    std::cout << "TODO: Fix subtree constructor to properly handle nodemap in source tree." << std::endl;
-    
-    // BUG: Creating a subtree from a tree that has a nodemap causes corruption.
-    // Uncomment below to reproduce the crash:
-    /*
-    StringLabeller labeller1;
-    
-    tree<std::string, std::string> tr1;
-    tr1.map_on(&labeller1);
-    auto root = tr1.set_head("a");
-    auto child1 = tr1.append_child(root, "b1");
-    tr1.append_child(child1, "c1");
-    tr1.append_child(child1, "c2");
-    
-    // This line causes corruption in tr1:
-    tree<std::string, std::string> tr2(child1);
-    
-    // tr1 will crash during destruction
-    */
-}
-
 int main() {
-    /*
     test_default_constructor();
     test_constructor_with_head();
     test_copy_constructor();
     test_move_constructor();
-    */
     test_subtree_constructor();
     
-    /*
     test_copy_assignment();
     test_move_assignment();
     test_swap();
-    test_subtree_with_labeller();
-    */
 
     std::cout << "\n=== All tests completed ===" << std::endl;
 

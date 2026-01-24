@@ -1,11 +1,11 @@
 # Makefile for labelled tree tests
 
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -O0 -g
+CXXFLAGS = -std=c++17 -Wall -Wextra -O0 -g -fsanitize=address -fno-omit-frame-pointer
 INCLUDES = -I.
 
 # Test targets
-TESTS = test_simple
+TESTS = test_simple claude_tests
 
 # Default target
 all: $(TESTS)
@@ -13,6 +13,10 @@ all: $(TESTS)
 # Build test_simple
 test_simple: test_simple.cpp tree.hh string_labeller.h
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -o test_simple test_simple.cpp
+
+# Build claude_tests
+claude_tests: claude_tests.cpp tree.hh string_labeller.h
+	$(CXX) $(CXXFLAGS) $(INCLUDES) -o claude_tests claude_tests.cpp
 
 # Clean build artifacts
 clean:
