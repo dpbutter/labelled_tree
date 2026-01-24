@@ -431,7 +431,7 @@ class tree {
 		/// Erase element at position pointed to by iterator, return incremented iterator.
 		template<typename iter> iter erase(iter);
 		/// Erase all children of the node pointed to by iterator.
-		void     erase_children(const iterator_base&, bool recursive_call = false);
+		void     erase_children(const iterator_base&, bool relabel = true);
 		/// Erase all siblings to the right of the iterator.
 		void     erase_right_siblings(const iterator_base&);
 		/// Erase all siblings to the left of the iterator.
@@ -889,7 +889,7 @@ void tree<T, L, tree_node_allocator>::clear()
 	}
 
 template<class T, class L, class tree_node_allocator>
-void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it, bool recursive_call)
+void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it, bool relabel)
 	{
 //	std::cout << "erase_children " << it.node << std::endl;
 	if(it.node==0) return;
@@ -901,7 +901,7 @@ void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it, bo
 	while(cur!=0) {
 		prev=cur;
 		cur=cur->next_sibling;
-		erase_children(pre_order_iterator(prev), true);
+		erase_children(pre_order_iterator(prev), false);
 		if (is_mapped()) nodemap->unmap_node(prev, child_depth);
 		std::allocator_traits<decltype(alloc_)>::destroy(alloc_, prev);
 		std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, prev, 1);
@@ -914,7 +914,7 @@ void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it, bo
 
 	// Remap ancestors since parent's label may depend on children.
 	// If this is a recursive call, don't remap ancestors.
-	if (!recursive_call && is_mapped()) nodemap->relabel_path_to_root(it.node);
+	if (relabel && is_mapped()) nodemap->relabel_path_to_root(it.node);
 //	std::cout << "exit" << std::endl;
 	}
 
@@ -929,7 +929,7 @@ void tree<T, L, tree_node_allocator>::erase_right_siblings(const iterator_base& 
 	while(cur!=0) {
 		prev=cur;
 		cur=cur->next_sibling;
-		erase_children(pre_order_iterator(prev), true);
+		erase_children(pre_order_iterator(prev), false);
 		if (is_mapped()) nodemap->unmap_node(prev, depth(it));
 		std::allocator_traits<decltype(alloc_)>::destroy(alloc_, prev);
 		std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, prev, 1);
@@ -953,7 +953,7 @@ void tree<T, L, tree_node_allocator>::erase_left_siblings(const iterator_base& i
 	while(cur!=0) {
 		prev=cur;
 		cur=cur->prev_sibling;
-		erase_children(pre_order_iterator(prev), true);
+		erase_children(pre_order_iterator(prev), false);
 		if (is_mapped()) nodemap->unmap_node(prev, depth(it));
 		std::allocator_traits<decltype(alloc_)>::destroy(alloc_, prev);
 		std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, prev, 1);
@@ -961,7 +961,6 @@ void tree<T, L, tree_node_allocator>::erase_left_siblings(const iterator_base& i
 	it.node->prev_sibling=0;
 	if(it.node->parent!=0) {
 		it.node->parent->first_child=it.node;
-		// Remap ancestors since parent's label may depend on children - added by Claude
 		if (is_mapped()) nodemap->relabel_path_to_root(it.node->parent);
 	}
 	}
@@ -975,7 +974,7 @@ iter tree<T, L, tree_node_allocator>::erase(iter it)
 	iter ret=it;
 	ret.skip_children();
 	++ret;
-	erase_children(it);
+	erase_children(it, false);
 
 	if(cur->prev_sibling==0) {
 		cur->parent->first_child=cur->next_sibling;
@@ -993,7 +992,6 @@ iter tree<T, L, tree_node_allocator>::erase(iter it)
 	if (is_mapped()) {
 		tree_node *parent = cur->parent;
 		nodemap->unmap_node(cur, depth(it));
-		// Remap ancestors since parent's label may depend on children - added by Claude
 		if (parent) nodemap->relabel_path_to_root(parent);
 	}
 	std::allocator_traits<decltype(alloc_)>::destroy(alloc_, cur);
@@ -1777,7 +1775,7 @@ iter tree<T, L, tree_node_allocator>::replace(iter position, const T& x)
 	position.node->data=x;
 	if (is_mapped()) {
 		nodemap->map_node(position.node, depth(position));
-		nodemap->relabel_path_to_root(position.node);
+		nodemap->relabel_path_to_root(position.node->parent);
 	}
 //	alloc_.destroy(position.node);
 //	alloc_.construct(position.node, x);
@@ -1931,6 +1929,7 @@ iter tree<T, L, tree_node_allocator>::flatten(iter position)
 	position.node->next_sibling->prev_sibling=position.node;
 	position.node->first_child=0;
 	position.node->last_child=0;
+	// Need to relabel position.node too
 	if (is_mapped()) nodemap->relabel_path_to_root(position.node);
 	return position;
 	}
@@ -4036,6 +4035,8 @@ void Nodemap<T, L, tree_node_allocator>::build()
 // Add a node to the nodemap
 template <class T, class L, class tree_node_allocator>
 void Nodemap<T, L, tree_node_allocator>::map_node(tree_node_t* node, size_t node_depth, bool relabel) {
+	// The node *must* already be a tree member before we map it
+	assert(node->get_tree_ptr() == tr_ptr_);
 	assert(subtree_labeller_);
 	if (relabel) node->set_label(subtree_labeller_->label(node));
 	node_sets_t &node_sets = map_[node->label()];
@@ -4067,7 +4068,7 @@ void Nodemap<T, L, tree_node_allocator>::relabel_path_to_root(tree_node_t* node)
 	while (node != nullptr) {
 		size_t node_depth = tr_ptr_->depth(node);
 		const L& old_label = node->label();
-		const L& new_label = subtree_labeller_ ? subtree_labeller_->label(node) : old_label;
+		const L& new_label = subtree_labeller_->label(node);
 		if (old_label != new_label) {
 			// Note: Empty labels get mapped (used to do something different)
 			map_[old_label][node_depth].erase(node);
@@ -4077,8 +4078,14 @@ void Nodemap<T, L, tree_node_allocator>::relabel_path_to_root(tree_node_t* node)
 				node_sets.resize(node_depth+1);
 			}
 			map_[new_label][node_depth].insert(node);
-		} 		// TODO: We might be able to break early under certain conditions...
-		node = node->parent;
+			node = node->parent;
+		} else {
+			// FIXME: ???
+			// Break early. This assumes that a node's label can only change if its
+			// direct children change or their labels change.
+			node = nullptr;
+			// node = node->parent;
+		}
 	}
 }
 
@@ -4086,6 +4093,9 @@ void Nodemap<T, L, tree_node_allocator>::relabel_path_to_root(tree_node_t* node)
 // Remove a node from the nodemap
 template <class T, class L, class tree_node_allocator>
 void Nodemap<T, L, tree_node_allocator>::unmap_node(tree_node_t* node, size_t node_depth) {
+	// In principle, the node should already be a tree member before we unmap it.
+	// If it isn't, we will generate a runtime error.
+	// assert() could fail because sometimes we unmap nodes early.
 	node_sets_t &node_sets = map_[node->label()];
 	if (node_depth < node_sets.size()) {
 		if (node_sets[node_depth].erase(node) == 0) {
