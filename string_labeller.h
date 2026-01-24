@@ -3,6 +3,8 @@
 
 #include "tree.hh"
 
+typedef std::string StringLabel;
+
 /**
  * SubtreeLabeller implementation for StringData.
  * Uses the string value itself as the label.
@@ -27,5 +29,7 @@ public:
         return lbl;
         }
 };
+
+
 
 #endif // STRING_LABELLER_H

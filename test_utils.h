@@ -9,13 +9,15 @@
 #include <set>
 #include <vector>
 
+#include "string_labeller.h"
+
 /**
  * Verification utilities for testing mapped trees.
  */
 class TreeTest {
 public:
-    using TreeType = tree<std::string, std::string>;
-    using NodeType = tree_node_<std::string, std::string>;
+    using TreeType = tree<std::string, StringLabel>;
+    using NodeType = tree_node_<std::string, StringLabel>;
     using IterType = TreeType::pre_order_iterator;
 
     /**

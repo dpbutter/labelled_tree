@@ -12,7 +12,7 @@ void test_erase_single() {
     std::cout << "\n=== Testing erase (single node) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -35,7 +35,7 @@ void test_erase_subtree() {
     std::cout << "\n=== Testing erase (node with subtree) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -59,7 +59,7 @@ void test_erase_children() {
     std::cout << "\n=== Testing erase_children ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto parent = tr.append_child(root, "parent");
@@ -84,7 +84,7 @@ void test_erase_children_empty() {
     std::cout << "\n=== Testing erase_children (no children) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto leaf = tr.append_child(root, "leaf");
@@ -104,7 +104,7 @@ void test_erase_right_siblings() {
     std::cout << "\n=== Testing erase_right_siblings ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -129,7 +129,7 @@ void test_erase_left_siblings() {
     std::cout << "\n=== Testing erase_left_siblings ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -154,7 +154,7 @@ void test_erase_right_siblings_none() {
     std::cout << "\n=== Testing erase_right_siblings (no right siblings) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -176,7 +176,7 @@ void test_erase_left_siblings_none() {
     std::cout << "\n=== Testing erase_left_siblings (no left siblings) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -198,7 +198,7 @@ void test_append_child_empty() {
     std::cout << "\n=== Testing append_child (empty node) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -220,7 +220,7 @@ void test_prepend_child_empty() {
     std::cout << "\n=== Testing prepend_child (empty node) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -240,7 +240,7 @@ void test_append_child_value() {
     std::cout << "\n=== Testing append_child (const T&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
 
@@ -258,7 +258,7 @@ void test_append_child_move() {
     std::cout << "\n=== Testing append_child (T&&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
 
@@ -276,7 +276,7 @@ void test_prepend_child_value() {
     std::cout << "\n=== Testing prepend_child (const T&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
 
@@ -299,7 +299,7 @@ void test_prepend_child_move() {
     std::cout << "\n=== Testing prepend_child (T&&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
 
@@ -318,14 +318,14 @@ void test_append_child_subtree() {
     std::cout << "\n=== Testing append_child (iter - subtree copy) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("tree1_root");
     auto subtree_root = tr1.append_child(root1, "subtree");
     tr1.append_child(subtree_root, "sub_child1");
     tr1.append_child(subtree_root, "sub_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("tree2_root");
     tr2.append_child(root2, "existing_child");
@@ -352,14 +352,14 @@ void test_prepend_child_subtree() {
     std::cout << "\n=== Testing prepend_child (iter - subtree copy) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("tree1_root");
     auto subtree_root = tr1.append_child(root1, "subtree");
     tr1.append_child(subtree_root, "sub_child1");
     tr1.append_child(subtree_root, "sub_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("tree2_root");
     tr2.append_child(root2, "existing_child1");
@@ -380,7 +380,7 @@ void test_append_children_range() {
     std::cout << "\n=== Testing append_children (sibling range) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("source");
     auto child1 = tr1.append_child(root1, "s_child1");
@@ -389,7 +389,7 @@ void test_append_children_range() {
     tr1.append_child(child2, "s_grandchild2");
     auto child3 = tr1.append_child(root1, "s_child3");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     tr2.append_child(root2, "t_existing");
@@ -418,7 +418,7 @@ void test_prepend_children_range() {
     std::cout << "\n=== Testing prepend_children (sibling range) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("source");
     auto child1 = tr1.append_child(root1, "s_child1");
@@ -426,7 +426,7 @@ void test_prepend_children_range() {
     auto child2 = tr1.append_child(root1, "s_child2");
     auto child3 = tr1.append_child(root1, "s_child3");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     tr2.append_child(root2, "t_existing1");
@@ -453,7 +453,7 @@ void test_mixed_operations() {
     std::cout << "\n=== Testing mixed append/prepend operations ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
 
@@ -474,7 +474,7 @@ void test_set_head_value() {
     std::cout << "\n=== Testing set_head (const T&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
 
     std::string value = "my_head";
@@ -491,7 +491,7 @@ void test_set_head_move() {
     std::cout << "\n=== Testing set_head (T&&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
 
     std::string value = "moved_head";
@@ -508,7 +508,7 @@ void test_insert_sibling_value() {
     std::cout << "\n=== Testing insert (previous sibling, const T&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -531,7 +531,7 @@ void test_insert_sibling_move() {
     std::cout << "\n=== Testing insert (previous sibling, T&&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -553,7 +553,7 @@ void test_insert_sibling_iterator() {
     std::cout << "\n=== Testing insert (sibling_iterator specialization) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -578,14 +578,14 @@ void test_insert_subtree() {
     std::cout << "\n=== Testing insert_subtree ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("source");
     auto subtree_root = tr1.append_child(root1, "subtree_root");
     tr1.append_child(subtree_root, "sub_child1");
     tr1.append_child(subtree_root, "sub_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     tr2.append_child(root2, "child1");
@@ -610,7 +610,7 @@ void test_insert_after_value() {
     std::cout << "\n=== Testing insert_after (const T&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -632,7 +632,7 @@ void test_insert_after_move() {
     std::cout << "\n=== Testing insert_after (T&&) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -651,14 +651,14 @@ void test_insert_subtree_after() {
     std::cout << "\n=== Testing insert_subtree_after ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("source");
     auto subtree_root = tr1.append_child(root1, "subtree_root");
     tr1.append_child(subtree_root, "sub_child1");
     tr1.append_child(subtree_root, "sub_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     auto child1 = tr2.append_child(root2, "child1");
@@ -679,7 +679,7 @@ void test_replace_value() {
     std::cout << "\n=== Testing replace (const T&, keeps children) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child = tr.append_child(root, "old_child");
@@ -702,14 +702,14 @@ void test_replace_subtree() {
     std::cout << "\n=== Testing replace (with subtree) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("source");
     auto subtree_root = tr1.append_child(root1, "replacement");
     tr1.append_child(subtree_root, "repl_child1");
     tr1.append_child(subtree_root, "repl_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     auto old_node = tr2.append_child(root2, "to_be_replaced");
@@ -731,7 +731,7 @@ void test_replace_sibling_range() {
     std::cout << "\n=== Testing replace (sibling range) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("source");
     auto new1 = tr1.append_child(root1, "new1");
@@ -739,7 +739,7 @@ void test_replace_sibling_range() {
     auto new2 = tr1.append_child(root1, "new2");
     tr1.append_child(new2, "new2_child");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     tr2.append_child(root2, "old1");
@@ -771,7 +771,7 @@ void test_flatten() {
     std::cout << "\n=== Testing flatten ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child = tr.append_child(root, "parent");
@@ -795,7 +795,7 @@ void test_reparent_range() {
     std::cout << "\n=== Testing reparent (sibling range - MOVE) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -824,7 +824,7 @@ void test_reparent_from_node() {
     std::cout << "\n=== Testing reparent (from node - MOVE all children) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto source = tr.append_child(root, "source");
@@ -849,7 +849,7 @@ void test_wrap_single() {
     std::cout << "\n=== Testing wrap (single node) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -873,7 +873,7 @@ void test_wrap_range() {
     std::cout << "\n=== Testing wrap (range) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -905,7 +905,7 @@ void test_move_after() {
     std::cout << "\n=== Testing move_after ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -929,7 +929,7 @@ void test_move_before_iter() {
     std::cout << "\n=== Testing move_before (iterator) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -953,7 +953,7 @@ void test_move_before_sibling() {
     std::cout << "\n=== Testing move_before (sibling_iterator) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -982,7 +982,7 @@ void test_move_ontop() {
     std::cout << "\n=== Testing move_ontop ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -1007,7 +1007,7 @@ void test_move_out() {
     std::cout << "\n=== Testing move_out ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "child1");
@@ -1019,7 +1019,7 @@ void test_move_out() {
     std::cout << "Original tree:" << std::endl;
     TreeTest::print_tree(tr);
 
-    tree<std::string, std::string> extracted = tr.move_out(child2);
+    tree<std::string, StringLabel> extracted = tr.move_out(child2);
     extracted.map_on(&labeller);
 
     std::cout << "Original tree after move_out (child2 removed):" << std::endl;
@@ -1036,13 +1036,13 @@ void test_move_in() {
     std::cout << "\n=== Testing move_in ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("to_insert");
     tr1.append_child(root1, "insert_child1");
     tr1.append_child(root1, "insert_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     auto child1 = tr2.append_child(root2, "child1");
@@ -1069,13 +1069,13 @@ void test_move_in_below() {
     std::cout << "\n=== Testing move_in_below ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("to_insert");
     tr1.append_child(root1, "insert_child1");
     tr1.append_child(root1, "insert_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     auto parent = tr2.append_child(root2, "parent");
@@ -1103,13 +1103,13 @@ void test_move_in_as_nth_child() {
     std::cout << "\n=== Testing move_in_as_nth_child ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("to_insert");
     tr1.append_child(root1, "insert_child1");
     tr1.append_child(root1, "insert_child2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("target");
     auto parent = tr2.append_child(root2, "parent");
@@ -1139,7 +1139,7 @@ void test_move_complex_subtree() {
     std::cout << "\n=== Testing move with complex subtree ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto branch1 = tr.append_child(root, "branch1");
@@ -1169,7 +1169,7 @@ void test_merge_sibling_range() {
     std::cout << "\n=== Testing merge (sibling ranges) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("root1");
     auto a = tr1.append_child(root1, "a");
@@ -1178,7 +1178,7 @@ void test_merge_sibling_range() {
     auto b = tr1.append_child(root1, "b");
     tr1.append_child(b, "b1");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("root2");
     auto a2 = tr2.append_child(root2, "a");
@@ -1205,13 +1205,13 @@ void test_merge_duplicate_leaves() {
     std::cout << "\n=== Testing merge (duplicate_leaves=true) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("root1");
     auto a = tr1.append_child(root1, "a");
     tr1.append_child(a, "leaf");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("root2");
     auto a2 = tr2.append_child(root2, "a");
@@ -1235,14 +1235,14 @@ void test_merge_iterator() {
     std::cout << "\n=== Testing merge (iterator to, iterator from) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr1;
+    tree<std::string, StringLabel> tr1;
     tr1.map_on(&labeller);
     auto root1 = tr1.set_head("root");
     auto branch1 = tr1.append_child(root1, "branch");
     tr1.append_child(branch1, "existing1");
     tr1.append_child(branch1, "existing2");
 
-    tree<std::string, std::string> tr2;
+    tree<std::string, StringLabel> tr2;
     tr2.map_on(&labeller);
     auto root2 = tr2.set_head("root");
     auto branch2 = tr2.append_child(root2, "branch");
@@ -1267,7 +1267,7 @@ void test_sort_default() {
     std::cout << "\n=== Testing sort (default comparison) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "delta");
@@ -1290,7 +1290,7 @@ void test_sort_deep() {
     std::cout << "\n=== Testing sort (deep=true) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto b = tr.append_child(root, "b");
@@ -1316,7 +1316,7 @@ void test_sort_custom_comparator() {
     std::cout << "\n=== Testing sort (custom comparator - reverse order) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     tr.append_child(root, "alpha");
@@ -1340,7 +1340,7 @@ void test_sort_with_subtrees() {
     std::cout << "\n=== Testing sort (subtrees move with parents) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto z = tr.append_child(root, "z_parent");
@@ -1369,7 +1369,7 @@ void test_subtree_return() {
     std::cout << "\n=== Testing subtree (returns new tree) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -1389,7 +1389,7 @@ void test_subtree_return() {
     ++to;
     ++to; // Points to child3
 
-    tree<std::string, std::string> extracted = tr.subtree(from, to);
+    tree<std::string, StringLabel> extracted = tr.subtree(from, to);
     extracted.map_on(&labeller);
 
     std::cout << "Extracted subtree (child1 and child2 with their children):" << std::endl;
@@ -1406,7 +1406,7 @@ void test_subtree_into_existing() {
     std::cout << "\n=== Testing subtree (into existing tree) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -1419,7 +1419,7 @@ void test_subtree_into_existing() {
     std::cout << "Original tree:" << std::endl;
     TreeTest::print_tree(tr);
 
-    tree<std::string, std::string> target;
+    tree<std::string, StringLabel> target;
     target.map_on(&labeller);
 
     auto from = tr.begin(root);
@@ -1443,7 +1443,7 @@ void test_swap_sibling() {
     std::cout << "\n=== Testing swap (with sibling) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -1469,7 +1469,7 @@ void test_swap_sibling_no_sibling() {
     std::cout << "\n=== Testing swap (no sibling - should do nothing) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto only_child = tr.append_child(root, "only_child");
@@ -1491,7 +1491,7 @@ void test_swap_iterators() {
     std::cout << "\n=== Testing swap (two iterators) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto branch1 = tr.append_child(root, "branch1");
@@ -1524,7 +1524,7 @@ void test_swap_different_levels() {
     std::cout << "\n=== Testing swap (different tree levels) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto child1 = tr.append_child(root, "child1");
@@ -1549,7 +1549,7 @@ void test_swap_iterator_validity() {
     std::cout << "\n=== Testing swap (iterator validity) ===" << std::endl;
     StringLabeller labeller;
 
-    tree<std::string, std::string> tr;
+    tree<std::string, StringLabel> tr;
     tr.map_on(&labeller);
     auto root = tr.set_head("root");
     auto a = tr.append_child(root, "A");
