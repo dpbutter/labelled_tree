@@ -5,6 +5,194 @@
 #include <string>
 #include <functional>
 
+// ===== ERASE OPERATIONS TESTS (PART 0) =====
+
+// Test erase single node
+void test_erase_single() {
+    std::cout << "\n=== Testing erase (single node) ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    tr.append_child(root, "child1");
+    auto child2 = tr.append_child(root, "child2");
+    tr.append_child(root, "child3");
+
+    std::cout << "Before erase:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    auto next = tr.erase(child2);
+
+    std::cout << "After erasing child2:" << std::endl;
+    TreeTest::print_tree(tr);
+    std::cout << "Returned iterator points to: " << *next << std::endl;
+    tr.debug_verify_consistency();
+}
+
+// Test erase node with subtree
+void test_erase_subtree() {
+    std::cout << "\n=== Testing erase (node with subtree) ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    tr.append_child(root, "child1");
+    auto child2 = tr.append_child(root, "child2");
+    tr.append_child(child2, "grandchild2a");
+    tr.append_child(child2, "grandchild2b");
+    tr.append_child(root, "child3");
+
+    std::cout << "Before erase:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase(child2);
+
+    std::cout << "After erasing child2 (and its entire subtree):" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
+// Test erase_children
+void test_erase_children() {
+    std::cout << "\n=== Testing erase_children ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    auto parent = tr.append_child(root, "parent");
+    tr.append_child(parent, "child1");
+    auto child2 = tr.append_child(parent, "child2");
+    tr.append_child(child2, "grandchild");
+    tr.append_child(parent, "child3");
+    tr.append_child(root, "sibling");
+
+    std::cout << "Before erase_children:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase_children(parent);
+
+    std::cout << "After erase_children(parent) - parent remains but has no children:" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
+// Test erase_children on node with no children
+void test_erase_children_empty() {
+    std::cout << "\n=== Testing erase_children (no children) ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    auto leaf = tr.append_child(root, "leaf");
+
+    std::cout << "Before erase_children on leaf:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase_children(leaf);
+
+    std::cout << "After erase_children(leaf) - should be unchanged:" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
+// Test erase_right_siblings
+void test_erase_right_siblings() {
+    std::cout << "\n=== Testing erase_right_siblings ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    tr.append_child(root, "child1");
+    auto child2 = tr.append_child(root, "child2");
+    auto child3 = tr.append_child(root, "child3");
+    tr.append_child(child3, "grandchild3");
+    tr.append_child(root, "child4");
+    tr.append_child(root, "child5");
+
+    std::cout << "Before erase_right_siblings:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase_right_siblings(child2);
+
+    std::cout << "After erase_right_siblings(child2) - child3, child4, child5 removed:" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
+// Test erase_left_siblings
+void test_erase_left_siblings() {
+    std::cout << "\n=== Testing erase_left_siblings ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    auto child1 = tr.append_child(root, "child1");
+    tr.append_child(child1, "grandchild1");
+    tr.append_child(root, "child2");
+    tr.append_child(root, "child3");
+    auto child4 = tr.append_child(root, "child4");
+    tr.append_child(root, "child5");
+
+    std::cout << "Before erase_left_siblings:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase_left_siblings(child4);
+
+    std::cout << "After erase_left_siblings(child4) - child1, child2, child3 removed:" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
+// Test erase_right_siblings when no right siblings
+void test_erase_right_siblings_none() {
+    std::cout << "\n=== Testing erase_right_siblings (no right siblings) ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    tr.append_child(root, "child1");
+    tr.append_child(root, "child2");
+    auto child3 = tr.append_child(root, "child3");
+
+    std::cout << "Before erase_right_siblings on last child:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase_right_siblings(child3);
+
+    std::cout << "After erase_right_siblings(child3) - should be unchanged:" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
+// Test erase_left_siblings when no left siblings
+void test_erase_left_siblings_none() {
+    std::cout << "\n=== Testing erase_left_siblings (no left siblings) ===" << std::endl;
+    StringLabeller labeller;
+
+    tree<std::string, std::string> tr;
+    tr.map_on(&labeller);
+    auto root = tr.set_head("root");
+    auto child1 = tr.append_child(root, "child1");
+    tr.append_child(root, "child2");
+    tr.append_child(root, "child3");
+
+    std::cout << "Before erase_left_siblings on first child:" << std::endl;
+    TreeTest::print_tree(tr);
+
+    tr.erase_left_siblings(child1);
+
+    std::cout << "After erase_left_siblings(child1) - should be unchanged:" << std::endl;
+    TreeTest::print_tree(tr);
+    tr.debug_verify_consistency();
+}
+
 // Test append_child with empty node
 void test_append_child_empty() {
     std::cout << "\n=== Testing append_child (empty node) ===" << std::endl;
@@ -1391,6 +1579,19 @@ int main0() {
 
 int main() {
     std::cout << "========================================" << std::endl;
+    std::cout << "PART 0: ERASE OPERATIONS TESTS" << std::endl;
+    std::cout << "========================================" << std::endl;
+
+    test_erase_single();
+    test_erase_subtree();
+    test_erase_children();
+    test_erase_children_empty();
+    test_erase_right_siblings();
+    test_erase_left_siblings();
+    test_erase_right_siblings_none();
+    test_erase_left_siblings_none();
+
+    std::cout << "\n========================================" << std::endl;
     std::cout << "PART 1: CHILD INSERTION TESTS" << std::endl;
     std::cout << "========================================" << std::endl;
 
